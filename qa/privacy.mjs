@@ -107,6 +107,18 @@ try{
   const beforeInternal=events.length;
   await page.goto(origin+"/?internal=1");await page.locator(".metrics-pref summary").click();
   assert.ok(await page.locator("#analytics-choice").isDisabled());
+  assert.match(await page.locator("#analytics-state").textContent(),/internal testing/);
   await upload();await prepare();assert.equal(events.length,beforeInternal);
+  for (const [signal,value,label] of [
+    ["doNotTrack","1","Do Not Track"],["globalPrivacyControl",true,"Global Privacy Control"]
+  ]) {
+    const tab=await context.newPage();
+    await tab.addInitScript(([signal,value])=>Object.defineProperty(navigator,signal,{value}),[signal,value]);
+    await tab.goto(origin);
+    assert.ok(await tab.locator("#analytics-choice").isDisabled());
+    assert.ok((await tab.locator("#analytics-state").textContent()).includes(label));
+    assert.equal(await tab.locator('iframe[src="analytics-frame.html"]').count(),0);
+    await tab.close();
+  }
   console.log("PASS: real SDK wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked SDK/ingest, local PDF upload/export/download, 390px layout.");
 }finally{await browser.close()}

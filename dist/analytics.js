@@ -6,10 +6,15 @@ function read(key){try{return localStorage.getItem(key)}catch{return null}}
 function save(key,value){try{localStorage.setItem(key,value)}catch{/* Session-only preference. */}}
 const internalVisit=new URLSearchParams(location.search).get("internal")==="1";
 if(internalVisit) save(internal,"1");
-function available(){
-  return config.env==="production" && config.origin===location.origin && /^phc_[A-Za-z0-9]+$/.test(config.key)
-    && !/^(localhost|127\.|\[::1\])/.test(location.hostname) && !internalVisit && read(internal)!=="1"
-    && !navigator.webdriver && !navigator.globalPrivacyControl && navigator.doNotTrack!=="1";
+function sharingRestriction(){
+  if(navigator.globalPrivacyControl) return "Usage sharing is off because this browser sends Global Privacy Control.";
+  if(navigator.doNotTrack==="1") return "Usage sharing is off because this browser sends Do Not Track.";
+  if(internalVisit || read(internal)==="1") return "This browser is marked for internal testing. Its activity is excluded.";
+  if(navigator.webdriver) return "Usage sharing is off in automated browsers.";
+  if(config.env!=="production" || config.origin!==location.origin || /^(localhost|127\.|\[::1\])/.test(location.hostname))
+    return "Usage sharing is available on the production site only.";
+  if(!/^phc_[A-Za-z0-9]+$/.test(config.key)) return "This site needs a PostHog project token to enable usage sharing.";
+  return "";
 }
 let frame,ready=false,queue=[];
 function send(message){frame?.contentWindow?.postMessage(message,location.origin)}
@@ -23,9 +28,10 @@ function track(event,fields={}){
   }catch{/* Optional telemetry must never interrupt a print job. */}
 }
 function update(allow){
-  checkbox.disabled=!available();
+  const restriction=sharingRestriction();
+  checkbox.disabled=Boolean(restriction);
   checkbox.checked=allow && !checkbox.disabled;
-  note.textContent=checkbox.disabled?"Optional analytics are unavailable for this visit.":checkbox.checked?"Usage sharing is on.":"Usage sharing is off.";
+  note.textContent=restriction || (checkbox.checked?"Usage sharing is on.":"Usage sharing is off.");
   if(!checkbox.checked){frame?.remove();frame=null;ready=false;queue=[];return}
   if(frame) return;
   frame=document.createElement("iframe");frame.hidden=true;frame.title="Optional usage metrics";frame.src="analytics-frame.html";

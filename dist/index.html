@@ -96,8 +96,8 @@
   </section>
   <details class="metrics-pref"><summary>Privacy and usage sharing</summary>
     <p>Your PDF, its name, pages and text stay on this device. With your permission, PostHog receives page counts, timing, broad device category and processing outcomes. Your hosting and analytics providers can see network information such as your IP address when contacted.</p>
-    <label class="check"><input type="checkbox" id="analytics-choice" disabled>Share anonymous usage statistics</label>
-    <small id="analytics-state" role="status">Usage sharing is off.</small>
+    <label class="check"><input type="checkbox" id="analytics-choice" aria-describedby="analytics-state" disabled>Share anonymous usage statistics</label>
+    <small id="analytics-state" role="status">Usage sharing stays off until the analytics controls load.</small>
   </details>
 </main>
 <dialog id="modal" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title"></h2><button id="close" class="quiet" autofocus>Close</button></div><div id="modal-body"></div></dialog>
