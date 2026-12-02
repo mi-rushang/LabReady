@@ -40,4 +40,4 @@ const escape = v=>v.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll(
 html=html.replace('id="metrics-config"', 'id="metrics-config" data-env="'+env+'" data-key="'+key+'" data-host="'+host+'" data-origin="'+escape(origin)+'"');
 if(origin) html=html.replace("</head>",'<link rel="canonical" href="'+escape(origin)+'/"><meta property="og:url" content="'+escape(origin)+'/"></head>');
 await writeFile("public/index.html",html);
-console.log("Built "+allowed.size+" static files. Analytics "+(key && env==="production"?"available after consent":"disabled")+".");
+console.log("Built "+allowed.size+" static files. Cloudflare usage sharing is opt-in on the production hostname.");

@@ -1,6 +1,28 @@
-# Optional PostHog product analytics
+# Labready usage analytics
 
-## Create the project
+## View the production report in Cloudflare
+
+Open **Storage & databases → D1 SQL Database → labready-usage → Console** in your Cloudflare account. Run this query to see daily totals (UTC). The first accepted opt-in event creates the tables. Dates without events have no row.
+
+```sql
+SELECT * FROM daily_report ORDER BY day DESC LIMIT 30;
+```
+
+For a device breakdown and the number of events at each workflow step, run the following query.
+
+```sql
+SELECT device, event, SUM(occurrences) AS total
+FROM daily_events WHERE day >= date('now','-29 days')
+GROUP BY device, event ORDER BY device, event;
+```
+
+Opens count consenting visits, including refreshes. The export failure percentage uses completed attempts (successes plus failures). Average export seconds and page totals use validated exports. The corrected review percentage counts reviews with a manual addition or removal. Download clicks measure a button press. These totals cannot identify unique students or link several steps to one person. Blocked and interrupted requests can reduce the totals.
+
+The shared production URL uses Cloudflare only. Its write-only endpoint updates daily counters. The report is private to people with D1 access in your account. Mark your browser with `?internal=1` before using the app to exclude your own activity. [Cloudflare D1 dashboard](https://developers.cloudflare.com/d1/get-started/)
+
+## Optional PostHog on separately configured installations
+
+### Create the project
 
 1. Create a PostHog Cloud account, choose the US or EU region, and create a project for this app. Start with Product Analytics. Keep replay, surveys, automatic event collection and exception tracking off. Use a project accessible only to you or explicitly authorized collaborators.
 2. In **Settings → Project** copy the **project token** (public ingestion key beginning with `phc_`). Use `https://us.i.posthog.com` or `https://eu.i.posthog.com` to match your account. The frontend needs no personal API token, administrative credentials or Cloudflare access token.
