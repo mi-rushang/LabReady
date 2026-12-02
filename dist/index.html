@@ -44,16 +44,25 @@
   </section>
   <section id="review" hidden>
     <div class="heading-row"><div><h1>Review your <em>pages.</em></h1><p class="lede" id="document-label"></p></div><button class="quiet change">Choose another PDF</button></div>
+    <fieldset id="mode-picker" aria-describedby="mode-help">
+      <legend>Selection mode</legend>
+      <div class="mode-options">
+        <label><input type="radio" name="mode" id="mode-hybrid" value="Hybrid" checked><span>Hybrid</span></label>
+        <label><input type="radio" name="mode" value="Automatic"><span>Automatic</span></label>
+        <label><input type="radio" name="mode" value="Manual"><span>Manual</span></label>
+      </div>
+      <p id="mode-help">Switching modes resets your selection. Hybrid lets you edit suggestions, Automatic uses them all, and Manual starts empty.</p>
+    </fieldset>
     <p id="sparse" class="notice" hidden></p>
     <div class="tools-panel">
       <div><strong id="selection-total"></strong><p id="plan-count"></p></div>
       <button id="prepare" class="primary">Preview print PDF</button>
     </div>
-    <details class="settings"><summary>Selection and blank-page settings</summary>
-      <div class="fields"><label>Selection mode<select id="mode"><option>Hybrid</option><option>Automatic</option><option>Manual</option></select></label>
+    <details class="settings"><summary>Page numbers and blank-page settings</summary>
+      <div class="fields">
       <label>Selected original pages<input id="numbers" placeholder="e.g. 1, 3, 8–10" aria-describedby="number-help"></label>
       <button id="apply" class="quiet">Apply numbers</button></div>
-      <p id="number-help">Hybrid lets you edit suggestions. Automatic uses every suggestion. Manual starts empty. Changing mode resets your selection.</p>
+      <p id="number-help">Enter original page numbers or ranges, separated by commas.</p>
       <label class="check"><input type="checkbox" id="optimize" checked> Optimize existing blank pages</label>
       <small>Remove confirmed, unselected blanks before preparing the print copy.</small>
     </details>

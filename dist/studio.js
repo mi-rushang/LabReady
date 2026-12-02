@@ -1,5 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
+function selectionMode() { return $("mode-picker").querySelector("input:checked").value; }
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -71,7 +72,7 @@ async function openFile(file) {
     $("sparse").hidden = !sparse.length;
     $("sparse").textContent = "Little readable text on original pages " + sparse.slice(0,20).join(", ") +
       (sparse.length > 20 ? "…" : "") + ". Check these thumbnails and select title pages yourself.";
-    $("mode").value = "Hybrid"; $("optimize").checked = true; $("view").value = "Thumbnails";
+    $("mode-hybrid").checked = true; $("optimize").checked = true; $("view").value = "Thumbnails";
     rangeStart = 0; showStep(1); resetSelection();
   } catch (error) { stopWorker(); showStep(0); report(error); }
   finally { busy(false); status(""); $("file").value = ""; }
@@ -103,8 +104,9 @@ document.querySelectorAll(".change").forEach(button => button.onclick = () => {
   clearError(); status(""); showStep(0);
 });
 function resetSelection() {
-  selected = new Set($("mode").value === "Manual" ? [] : pages.filter(p => p.detection).map(p => p.number));
-  const automatic = $("mode").value === "Automatic";
+  const mode = selectionMode();
+  selected = new Set(mode === "Manual" ? [] : pages.filter(p => p.detection).map(p => p.number));
+  const automatic = mode === "Automatic";
   $("numbers").disabled = automatic; $("apply").disabled = automatic;
   updateCount(); drawGallery();
 }
@@ -122,7 +124,7 @@ async function updateCount() {
     $("prepare").disabled = !count;
   } catch (error) { report(error); }
 }
-$("mode").onchange = resetSelection; $("optimize").onchange = updateCount;
+$("mode-picker").onchange = resetSelection; $("optimize").onchange = updateCount;
 $("apply").onclick = () => {
   const next = new Set(), raw = $("numbers").value.trim();
   for (const part of raw ? raw.split(",") : []) {
@@ -188,7 +190,7 @@ function drawGallery() {
     const info = make("div",undefined,"card-text");
     info.append(make("h3","Page " + page.number),make("small",page.detection?.kind || (page.blank ? "Confirmed blank" : "Ordinary page")));
     const check = make("input"); check.type = "checkbox"; check.checked = selected.has(page.number);
-    check.disabled = $("mode").value === "Automatic"; check.setAttribute("aria-label","Select original page " + page.number);
+    check.disabled = selectionMode() === "Automatic"; check.setAttribute("aria-label","Select original page " + page.number);
     const label = make("label",undefined,"check"), caption = make("span",check.checked ? "Selected" : "Select page");
     check.onchange = () => {
       if (check.checked) selected.add(page.number); else selected.delete(page.number);
