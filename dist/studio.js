@@ -78,7 +78,7 @@ function showStep(step, push = true) {
     if (index === step) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
   });
-  document.title = ["Choose PDF", "Review pages", "Print copy"][step] + " · Smart PDF Print Organizer";
+  document.title = ["Choose PDF", "Review pages", "Print copy"][step] + " · Labready";
   const heading = $(["start","review","result"][step]).querySelector("h1");
   heading.tabIndex = -1; heading.focus({preventScroll:true});
   window.scrollTo(0, 0);
@@ -94,10 +94,11 @@ async function openFile(file) {
   clearError(); busy(true);
   status("Reading " + file.name + " and finding title pages…");
   let candidate;
+  let detectionStart;
   try {
     candidate = new Worker("pdf-worker.js");
     candidate.onmessage = ({data}) => {
-      if (data.phase && pending.has(data.id)) { status(data.phase+" · "+file.name); return; }
+      if (data.phase && pending.has(data.id)) { detectionStart=performance.now(); status(data.phase+" · "+file.name); return; }
       const request = pending.get(data.id);
       if (!request) return;
       pending.delete(data.id);
@@ -121,6 +122,13 @@ async function openFile(file) {
     $("sparse").textContent = "Little readable text on original pages " + sparse.slice(0,20).join(", ") +
       (sparse.length > 20 ? "…" : "") + ". Check these thumbnails and select title pages yourself.";
     suggestions = pages.filter(p => p.detection).map(p => p.number);
+    const content = pages.filter(p => !p.blank);
+    const readable = content.filter(p => p.text_chars > 0).length;
+    const document_type = !content.length ? "unknown" : !readable ? "image-based" : readable === content.length ? "text-based" : "mixed";
+    const facts = {original_page_count:pages.length, document_type};
+    window.printMetrics?.track("pdf_loaded",facts);
+    window.printMetrics?.track("detection_completed",{...facts, automatically_detected_count:suggestions.length,
+      existing_blanks_detected:pages.length-content.length, detection_time_ms:Math.round(performance.now()-detectionStart)});
     $("suggested").textContent = suggestions.length ? suggestions.length + " " + (suggestions.length === 1 ? "page suggested" : "pages suggested") + " automatically." : "No automatic suggestions. Choose the pages that need blank backs.";
     $("optimize").checked = true; $("page-jump").max = pages.length; $("page-jump").value = "";
     $("advanced").open = false; $("summary-details").open = innerWidth >= 1024;
@@ -130,6 +138,7 @@ async function openFile(file) {
     showStep(1); drawGallery(); updateCount();
   } catch (error) {
     if (candidate !== worker) candidate?.terminate();
+    window.printMetrics?.track("pdf_load_failed",{sanitized_error_code:/unlocked|empty/i.test(error.message)?"locked_or_empty":"unreadable"});
     console.warn(error);
     const known = /unlocked|file is empty|valid PDF|PDF tools/.test(error.message);
     report(new Error(known ? error.message : "Could not read this PDF. Try an unlocked copy or free up memory and try again."));

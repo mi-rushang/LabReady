@@ -1,0 +1,17 @@
+{
+  "dependencies": {
+    "posthog-js": "1.456.7"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2",
+    "wrangler": "4.170.0"
+  },
+  "private": true,
+  "scripts": {
+    "build": "node --env-file-if-exists=.env build.mjs",
+    "check:deploy": "wrangler deploy --dry-run",
+    "test:privacy": "node qa/privacy.mjs"
+  },
+  "type": "module",
+  "name": "labready"
+}

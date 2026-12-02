@@ -3,7 +3,13 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#143e32">
-  <title>Smart PDF Print Organizer</title>
+  <title>Labready</title>
+  <meta name="description" content="Prepare a lab manual for double-sided printing. Review title pages and blank backs, then download a verified PDF on your device.">
+  <meta property="og:title" content="Labready">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Review title pages and prepare a lab manual for double-sided printing in your browser.">
+  <meta name="referrer" content="no-referrer">
+  <script type="module" src="analytics.js" id="metrics-config"></script>
   <link rel="icon" href="mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="studio.css">
   <script src="studio.js" defer></script>
@@ -14,7 +20,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols"><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol><symbol id="i-preview" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol></svg>
 <a class="skip" href="#main">Skip to workspace</a>
 <header class="mast"><div class="mast-inner">
-  <div class="brand"><img src="mark.svg" width="39" height="39" alt=""><span>Smart PDF <strong>Print Organizer</strong></span></div>
+  <div class="brand"><img src="mark.svg" width="39" height="39" alt=""><span>Labready</span></div>
   <button id="help" class="quiet"><span class="help-icon" aria-hidden="true">?</span> How it works</button>
 </div></header>
 <main id="main" tabindex="-1">
@@ -88,6 +94,11 @@
       <h3>At the printer</h3><p>Print double-sided, in PDF order. Turn off “skip blank pages”. For portrait manuals, flip on the long edge.</p>
     </aside></div>
   </section>
+  <details class="metrics-pref"><summary>Privacy and usage sharing</summary>
+    <p>Your PDF, its name, pages and text stay on this device. With your permission, PostHog receives page counts, timing, broad device category and processing outcomes. Your hosting and analytics providers can see network information such as your IP address when contacted.</p>
+    <label class="check"><input type="checkbox" id="analytics-choice" disabled>Share anonymous usage statistics</label>
+    <small id="analytics-state" role="status">Usage sharing is off.</small>
+  </details>
 </main>
 <dialog id="modal" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title"></h2><button id="close" class="quiet" autofocus>Close</button></div><div id="modal-body"></div></dialog>
 </body></html>

@@ -1,0 +1,8 @@
+node_modules/
+public/
+.wrangler/
+.env
+.env.*
+!.env.example
+.dev.vars*
+test-results/

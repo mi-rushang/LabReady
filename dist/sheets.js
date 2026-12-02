@@ -92,14 +92,26 @@ $("prepare").onclick = async () => {
   if (processing || $("prepare").disabled) return;
   clearError(); if (plan && downloadUrl) { status(""); showResult(); return; }
   busy(true); status("Getting your print copy ready and checking each sheet…");
+  const started = performance.now();
+  const counts = {original_page_count:pages.length,selected_page_count:selected.size};
+  const retained = suggestions.filter(n=>selected.has(n)).length;
+  window.printMetrics?.track("review_completed",{...counts,automatically_detected_count:suggestions.length,
+    manually_added_count:selected.size-retained,manually_removed_count:suggestions.length-retained});
+  window.printMetrics?.track("pdf_generation_started",counts);
   try {
     const {plan:validated,data} = await call("export",choices());
     downloadUrl = URL.createObjectURL(new Blob([data],{type:"application/pdf"}));
     plan = validated;
+    const totals = {output_page_count:plan.slots.length,physical_sheet_count:Math.ceil(plan.slots.length/2)};
+    window.printMetrics?.track("pdf_generated",{...counts,...totals,processing_time_ms:Math.round(performance.now()-started),
+      existing_blanks_removed:plan.removed,alignment_blanks_inserted:plan.slots.filter(s=>s.role==="Alignment blank").length,
+      reverse_blanks_inserted:plan.slots.filter(s=>s.role==="Blank reverse").length});
     const base = filename.replace(/\.pdf$/i,"").replace(/[<>:"/\\|?*\u0000-\u001f]/g,"_").trim().replace(/[. ]+$/,"") || "Manual";
     $("download").href = downloadUrl; $("download").download = base+" - Print Ready.pdf";
     status(""); showResult();
+    window.printMetrics?.track("preview_generated",totals);
   } catch (error) {
+    if (!plan) window.printMetrics?.track("pdf_generation_failed",{sanitized_error_code:"generation_failed",processing_time_ms:Math.round(performance.now()-started)});
     invalidateOutput(); status(""); console.warn(error);
     report(new Error("The print copy could not be verified. Review your pages and try again. If it fails again, try an unlocked copy of the original PDF."));
   } finally { busy(false); }
@@ -108,4 +120,5 @@ $("edit").onclick = () => { clearError(); status(""); showStep(1); };
 $("download").onclick = event => {
   if (!plan || !downloadUrl) { event.preventDefault(); report(new Error("Preview the print copy again before downloading.")); return; }
   status("Download requested. Check your browser’s downloads. You can use the download button again.");
+  window.printMetrics?.track("pdf_download_clicked",{output_page_count:plan.slots.length});
 };
