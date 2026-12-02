@@ -7,11 +7,14 @@ process.chdir(fileURLToPath(new URL(".",import.meta.url)));
 const labreadyRelease = process.env.WORKERS_CI === "1" && process.env.WORKERS_CI_BRANCH === "main";
 const env = process.env.APP_ENV || (labreadyRelease ? "production" : "development");
 if (!["production","development","test"].includes(env)) throw Error("Invalid APP_ENV");
-const key = process.env.POSTHOG_KEY || "";
+const labreadyOrigin = "https://labready.mailrushang-official.workers.dev";
+const origin = process.env.SITE_ORIGIN || (labreadyRelease ? labreadyOrigin : "");
+// Browsers use this public ingestion token only on Labready's production origin.
+const useLabreadyProject = labreadyRelease && env === "production" && origin === labreadyOrigin;
+const key = process.env.POSTHOG_KEY ?? (useLabreadyProject ? "phc_z6zBC3bVkSSocCC7T6awHQGQA5q5nweZCgC7s3bWgDHH" : "");
 if (key && !/^phc_[a-zA-Z0-9]+$/.test(key)) throw Error("Expected a public phc_ project ingestion key.");
 const host = process.env.POSTHOG_HOST || "https://us.i.posthog.com";
 if (!["https://us.i.posthog.com","https://eu.i.posthog.com"].includes(host)) throw Error("Choose the US or EU PostHog ingestion host.");
-const origin = process.env.SITE_ORIGIN || (labreadyRelease ? "https://labready.mailrushang-official.workers.dev" : "");
 if (origin && (new URL(origin).origin !== origin || !origin.startsWith("https://"))) throw Error("SITE_ORIGIN must be a bare HTTPS origin.");
 if (key && env === "production" && !origin) throw Error("Set SITE_ORIGIN to restrict production analytics.");
 const files = ["index.html","mark.svg","studio.css","studio.js","review.js","sheets.js","pdf-worker.js","bridge.py",

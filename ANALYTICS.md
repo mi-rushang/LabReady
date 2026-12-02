@@ -1,6 +1,6 @@
 # Optional PostHog product analytics
 
-For the connected Labready deployment, open **Cloudflare → Labready → Settings → Build → Build variables and secrets**. Set `POSTHOG_KEY` to the Labready project's public token and `POSTHOG_HOST` to its regional ingestion URL. Save and rebuild. The connected `main` build supplies the production environment and Labready hostname automatically. The public token enables event ingestion. Create and view dashboards while signed in to PostHog.
+The connected production deployment uses Labready's public PostHog project token and US Cloud. Visitors opt in through **Privacy and usage sharing**. To switch projects, override `POSTHOG_KEY` and `POSTHOG_HOST` in **Cloudflare → Labready → Settings → Build → Build variables and secrets**, then rebuild. An explicitly empty `POSTHOG_KEY` disables collection. Local and preview builds omit the production token by default.
 
 ## Create the project
 
