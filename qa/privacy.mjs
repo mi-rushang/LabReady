@@ -14,6 +14,7 @@ const page=await context.newPage(), events=[],unexpected=[], requests=[];
 page.on("pageerror",error=>console.error(error.message));
 if(process.env.QA_DEBUG)page.on("console",message=>console.log(message.text()));
 let blocked=false, blockModule=false, blockSdk=false;
+const totals=[];
 const sentinel="SENSITIVE-manual-771", title="PRIVATE-STUDENT-992";
 function fixture(){
   const stream="BT /F1 16 Tf 72 700 Td (Lab Manual "+title+") Tj ET";
@@ -34,6 +35,12 @@ await context.route("**/*",async route=>{
   if(!["http:","https:"].includes(url.protocol)) return route.continue();
   const body=req.postData() || "";
   requests.push([url.href,req.method(),body]);
+  if(url.origin===origin && url.pathname==="/api/count"){
+    assert.equal(req.method(),"POST");
+    assert.match(body,/^[a-z_]{1,32}$/);
+    totals.push(body);
+    return route.fulfill({status:204});
+  }
   if(url.origin===ingest){
     if(blocked)return route.abort();
     const cors={"access-control-allow-origin":origin,"access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"};
@@ -66,6 +73,8 @@ try{
   await access(resolve(pub,"runtime/pyodide.asm.wasm"));
   await page.goto(origin);await page.locator(".metrics-pref summary").click();
   assert.equal(await page.locator("#analytics-choice").isChecked(),false);
+  assert.equal(await page.locator("#usage-totals").isChecked(),true);
+  await eventually(()=>totals.includes("app_opened"));
   assert.equal(requests.filter(([u])=>u.startsWith(ingest)).length,0);
   await click("analytics-choice");await eventually(()=>count("app_opened")===1);
   await page.locator("#file").setInputFiles({name:sentinel+".pdf",mimeType:"application/pdf",buffer:Buffer.from("invalid:"+title)});
@@ -78,7 +87,10 @@ try{
   assert.ok(download.suggestedFilename().includes(sentinel));
   await click("edit");await prepare();await eventually(()=>count("pdf_download_clicked")===1);
   const wanted=["app_opened","pdf_load_failed","pdf_loaded","detection_completed","review_completed","pdf_generation_started","pdf_generated","preview_generated","pdf_download_clicked"];
-  for(const event of wanted)assert.equal(count(event),1,event);
+  for(const event of wanted){
+    assert.equal(count(event),1,event);
+    assert.equal(totals.filter(action=>action===event).length,1,event);
+  }
   const props=events.find(e=>e.event==="pdf_generated").properties;
   assert.equal(props.output_page_count,2);assert.equal(props.existing_blanks_removed,1);assert.equal(props.reverse_blanks_inserted,1);
   const global=["token","distinct_id","$process_person_profile","$geoip_disable","environment","sample_document","app_version","device_category"];
@@ -109,16 +121,33 @@ try{
   assert.ok(await page.locator("#analytics-choice").isDisabled());
   assert.match(await page.locator("#analytics-state").textContent(),/internal testing/);
   await upload();await prepare();assert.equal(events.length,beforeInternal);
+  await page.evaluate(()=>localStorage.clear());
   for (const [signal,value,label] of [
     ["doNotTrack","1","Do Not Track"],["globalPrivacyControl",true,"Global Privacy Control"]
   ]) {
     const tab=await context.newPage();
+    const hits=totals.length;
     await tab.addInitScript(([signal,value])=>Object.defineProperty(navigator,signal,{value}),[signal,value]);
     await tab.goto(origin);
     assert.ok(await tab.locator("#analytics-choice").isDisabled());
     assert.ok((await tab.locator("#analytics-state").textContent()).includes(label));
     assert.equal(await tab.locator('iframe[src="analytics-frame.html"]').count(),0);
+    await eventually(()=>totals.length===hits+1);
+    assert.equal(totals.at(-1),"app_opened");
     await tab.close();
   }
+  await page.evaluate(()=>localStorage.setItem("print-studio.metrics","no"));
+  const beforeOptOut=totals.length;
+  await page.goto(origin);
+  assert.equal(await page.locator("#usage-totals").isChecked(),false);
+  await upload();await prepare();
+  assert.equal(totals.length,beforeOptOut);
+  await page.locator(".metrics-pref summary").click();
+  await click("usage-totals");
+  await eventually(()=>totals.length===beforeOptOut+1);
+  await click("usage-totals");
+  await page.reload();
+  assert.equal(await page.locator("#usage-totals").isChecked(),false);
+  assert.equal(totals.length,beforeOptOut+1);
   console.log("PASS: real SDK wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked SDK/ingest, local PDF upload/export/download, 390px layout.");
 }finally{await browser.close()}

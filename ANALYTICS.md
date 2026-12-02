@@ -1,4 +1,10 @@
-# Optional PostHog product analytics
+# PostHog usage analytics
+
+## Automatic action totals
+
+In PostHog, open **Product analytics → Trends**, select `labready_usage_total`, choose **Sum of property → count**, and break down by **action**. Actions include `app_opened`, `pdf_generated`, and `pdf_download_clicked`. One PostHog event represents a five-minute interval for one action. Use the sum, since an interval can contain several actions of the same type. Totals include eligible browsers with Global Privacy Control. They measure activity and cannot identify unique people. Opt-outs, internal visits, and blocked or interrupted requests contribute no counts. Allow time for the first interval to close and the scheduled job to run.
+
+The remaining sections describe the separate opt-in, per-visit events. A participating visitor also contributes to the automatic totals. Adding the two series would double-count that activity.
 
 The connected production deployment uses Labready's public PostHog project token and US Cloud. Visitors opt in through **Privacy and usage sharing**. To switch projects, override `POSTHOG_KEY` and `POSTHOG_HOST` in **Cloudflare → Labready → Settings → Build → Build variables and secrets**, then rebuild. An explicitly empty `POSTHOG_KEY` disables collection. Local and preview builds omit the production token by default.
 
