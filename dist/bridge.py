@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict
 
 from organizer.layout import create_page_plan
-from organizer.pdf import organize, read_evidence, removable_blanks, render
+from organizer.pdf import organize, read_evidence, removable_blanks, render, reusable_backs
 
 
 class Workspace:
@@ -18,7 +18,12 @@ class Workspace:
         return json.dumps([asdict(page) for page in self.pages])
 
     def plan(self, selected: list[int], optimize: bool):
-        return create_page_plan(len(self.pages), selected, removable_blanks(self.pages, optimize))
+        return create_page_plan(len(self.pages), selected, removable_blanks(self.pages, optimize),
+                                reusable_backs=reusable_backs(self.pages, optimize))
+
+    def summary(self, selected: list[int], optimize: bool) -> str:
+        plan = self.plan(selected, optimize)
+        return json.dumps({"count": len(plan.slots), "inserted": plan.inserted, "removed": plan.removed})
 
     def prepare(self, selected: list[int], optimize: bool) -> str:
         plan = self.plan(selected, optimize)

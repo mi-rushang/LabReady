@@ -26,6 +26,7 @@ async function handle({id, action, args}) {
     const py = await initialization;
     let value;
     if (action === "open") {
+      self.postMessage({id,phase:"Finding covers, indexes and experiment titles"});
       py.globals.set("upload", new Uint8Array(args.data));
       try { value = JSON.parse(py.runPython("doc = Workspace(bytes(upload))\ndoc.describe()")); }
       finally { py.globals.delete("upload"); }
@@ -33,7 +34,7 @@ async function handle({id, action, args}) {
       py.globals.set("selection", args.selected);
       py.globals.set("optimize", args.optimize);
       if (action === "count") {
-        value = py.runPython("len(doc.plan(selection.to_py(), optimize).slots)");
+        value = JSON.parse(py.runPython("doc.summary(selection.to_py(), optimize)"));
       } else {
         const plan = JSON.parse(py.runPython("doc.prepare(selection.to_py(), optimize)"));
         const data = takeBytes(py.runPython("doc.output"));

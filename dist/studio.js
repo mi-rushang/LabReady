@@ -1,6 +1,5 @@
 "use strict";
 const $ = id => document.getElementById(id);
-function selectionMode() { return $("mode-picker").querySelector("input:checked").value; }
 const make = (tag, text, className) => {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -10,6 +9,39 @@ const make = (tag, text, className) => {
 let worker, sequence = 0, pending = new Map(), pages = [], selected = new Set();
 let filename, plan, downloadUrl, rangeStart = 0, countVersion = 0, sheetTarget = 1;
 const images = new Map();
+let documentVersion = 0, currentStep = 0, processing = false;
+let suggestions = [], previousPicks = null, activeFilter = "all";
+history.replaceState({step:0, doc:0}, "");
+function invalidateOutput() {
+  plan = null;
+  if (downloadUrl) URL.revokeObjectURL(downloadUrl);
+  downloadUrl = null;
+  $("download").removeAttribute("href");
+  for (const [key,url] of images) {
+    if (key.endsWith("-true")) { URL.revokeObjectURL(url); images.delete(key); }
+  }
+  syncSteps();
+}
+function syncSteps() {
+  const enabled = [true, pages.length > 0, !!plan];
+  for (const button of document.querySelectorAll("[data-step]")) {
+    const step = Number(button.dataset.step);
+    button.disabled = !enabled[step] || processing;
+    button.parentElement.classList.toggle("completed", step < currentStep);
+  }
+  $("resume").hidden = !pages.length;
+  $("resume").textContent = "Resume review · " + (filename || "");
+}
+for (const button of document.querySelectorAll("[data-step]")) {
+  button.onclick = () => showStep(Number(button.dataset.step));
+}
+$("resume").onclick = () => showStep(1);
+window.onpopstate = event => {
+  const wanted = event.state?.doc === documentVersion ? event.state.step : 0;
+  const next = processing ? currentStep : wanted === 2 && !plan ? 1 : wanted;
+  showStep(pages.length ? next : 0, false);
+  history.replaceState({step:currentStep, doc:documentVersion},"");
+};
 function stopWorker() {
   worker?.terminate();
   for (const {reject} of pending.values()) reject(new DOMException("Document closed", "AbortError"));
@@ -19,11 +51,11 @@ function stopWorker() {
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = null;
 }
-function call(action, args = {}, transfer = []) {
+function call(action, args = {}, transfer = [], target = worker) {
   return new Promise((resolve, reject) => {
     const id = ++sequence;
-    pending.set(id, {resolve, reject});
-    worker.postMessage({id, action, args}, transfer);
+    pending.set(id, {resolve, reject, target});
+    target.postMessage({id, action, args}, transfer);
   });
 }
 function report(error) {
@@ -33,7 +65,13 @@ function report(error) {
 }
 function clearError() { $("error").hidden = true; }
 function status(message) { $("status").textContent = message; }
-function showStep(step) {
+function showStep(step, push = true) {
+  if (push && (step !== currentStep || history.state?.doc !== documentVersion)) {
+    history.pushState({step,doc:documentVersion},"");
+  }
+  currentStep = step;
+  syncSteps();
+  if (step === 1) queueMicrotask(loadVisibleThumbnails);
   ["start", "review", "result"].forEach((id, index) => {
     $(id).hidden = index !== step;
     const item = document.querySelectorAll(".steps li")[index];
@@ -41,40 +79,61 @@ function showStep(step) {
     else item.removeAttribute("aria-current");
   });
   document.title = ["Choose PDF", "Review pages", "Print copy"][step] + " · Smart PDF Print Organizer";
-  $("main").focus({preventScroll:true});
+  const heading = $(["start","review","result"][step]).querySelector("h1");
+  heading.tabIndex = -1; heading.focus({preventScroll:true});
   window.scrollTo(0, 0);
 }
 function busy(value) {
+  processing = value; syncSteps();
   for (const id of ["start","review","result"]) $(id).inert = value;
 }
 async function openFile(file) {
+  if (pages.length && !confirm("Replace " + filename + " and its current page selections?")) {
+    busy(false); status(""); $("file").value = ""; return;
+  }
   clearError(); busy(true);
-  status("Opening the PDF tools and reading your pages. The first visit takes a little longer.");
+  status("Reading " + file.name + " and finding title pages…");
+  let candidate;
   try {
-    stopWorker();
-    worker = new Worker("pdf-worker.js");
-    worker.onmessage = ({data}) => {
+    candidate = new Worker("pdf-worker.js");
+    candidate.onmessage = ({data}) => {
+      if (data.phase && pending.has(data.id)) { status(data.phase+" · "+file.name); return; }
       const request = pending.get(data.id);
       if (!request) return;
       pending.delete(data.id);
       if (data.error) request.reject(new Error(data.error)); else request.resolve(data.value);
     };
-    worker.onerror = () => {
-      const error = new Error("The PDF tools could not start. Reload the page and try again.");
-      for (const request of pending.values()) request.reject(error);
-      pending.clear();
+    candidate.onerror = () => {
+      for (const [id,request] of pending) if (request.target === candidate) {
+        pending.delete(id); request.reject(new Error("The PDF tools stopped. Close other tabs and try opening the file again."));
+      }
     };
     const data = await file.arrayBuffer();
-    pages = await call("open", {data}, [data]);
+    const analyzed = await call("open", {data}, [data], candidate);
+    stopWorker();
+    worker = candidate;
+    pages = analyzed;
+    documentVersion++; invalidateOutput();
     filename = file.name;
     $("document-label").textContent = filename + " · " + pages.length + " original pages";
     const sparse = pages.filter(p => !p.blank && p.text_chars < 20).map(p => p.number);
     $("sparse").hidden = !sparse.length;
     $("sparse").textContent = "Little readable text on original pages " + sparse.slice(0,20).join(", ") +
       (sparse.length > 20 ? "…" : "") + ". Check these thumbnails and select title pages yourself.";
-    $("mode-hybrid").checked = true; $("optimize").checked = true; $("view").value = "Thumbnails";
-    rangeStart = 0; showStep(1); resetSelection();
-  } catch (error) { stopWorker(); showStep(0); report(error); }
+    suggestions = pages.filter(p => p.detection).map(p => p.number);
+    $("suggested").textContent = suggestions.length ? suggestions.length + " " + (suggestions.length === 1 ? "page suggested" : "pages suggested") + " automatically." : "No automatic suggestions. Choose the pages that need blank backs.";
+    $("optimize").checked = true; $("page-jump").max = pages.length; $("page-jump").value = "";
+    $("advanced").open = false; $("summary-details").open = innerWidth >= 1024;
+    $("evidence").open = false; $("sheet-filter").value = "all"; $("sheet").value = 1;
+    $("lookup").value = 1;
+    activeFilter = "all"; rangeStart = 0; previousPicks = null; selected = new Set(suggestions);
+    showStep(1); drawGallery(); updateCount();
+  } catch (error) {
+    if (candidate !== worker) candidate?.terminate();
+    console.warn(error);
+    const known = /unlocked|file is empty|valid PDF|PDF tools/.test(error.message);
+    report(new Error(known ? error.message : "Could not read this PDF. Try an unlocked copy or free up memory and try again."));
+  }
   finally { busy(false); status(""); $("file").value = ""; }
 }
 async function openSample(path, name) {
@@ -98,47 +157,8 @@ for (const name of ["dragover","dragleave","drop"]) $("drop").addEventListener(n
   event.preventDefault(); $("drop").classList.toggle("dragging", name === "dragover");
   if (name === "drop" && !$("start").inert && event.dataTransfer.files.length) openFile(event.dataTransfer.files[0]);
 });
-document.querySelectorAll(".change").forEach(button => button.onclick = () => {
-  stopWorker(); pages = []; plan = null; selected.clear(); $("gallery").replaceChildren();
-  $("sides").replaceChildren(); $("mapping").replaceChildren(); $("modal-body").replaceChildren();
-  clearError(); status(""); showStep(0);
-});
-function resetSelection() {
-  const mode = selectionMode();
-  selected = new Set(mode === "Manual" ? [] : pages.filter(p => p.detection).map(p => p.number));
-  const automatic = mode === "Automatic";
-  $("numbers").disabled = automatic; $("apply").disabled = automatic;
-  updateCount(); drawGallery();
-}
+document.querySelectorAll(".change").forEach(button => button.onclick = () => showStep(0));
 function choices() { return {selected: [...selected].sort((a,b) => a-b), optimize: $("optimize").checked}; }
-async function updateCount() {
-  const version = ++countVersion;
-  clearError(); $("numbers").value = choices().selected.join(", ");
-  $("selection-total").textContent = selected.size + (selected.size === 1 ? " page selected" : " pages selected");
-  $("prepare").disabled = true;
-  try {
-    const count = await call("count",choices());
-    if (version !== countVersion) return;
-    $("plan-count").textContent = count ? "Your print copy will have " + count + " pages." :
-      "All pages are removable blanks. Select a page or turn off blank optimization.";
-    $("prepare").disabled = !count;
-  } catch (error) { report(error); }
-}
-$("mode-picker").onchange = resetSelection; $("optimize").onchange = updateCount;
-$("apply").onclick = () => {
-  const next = new Set(), raw = $("numbers").value.trim();
-  for (const part of raw ? raw.split(",") : []) {
-    const range = part.trim().match(/^(\d+)(?:\s*[-–]\s*(\d+))?$/);
-    const first = Number(range?.[1]), last = Number(range?.[2] || first);
-    if (!range || first < 1 || last > pages.length || last < first) {
-      report(new Error("Enter page numbers or ranges from 1 to " + pages.length + ", separated by commas."));
-      $("numbers").focus(); return;
-    }
-    for (let number = first; number <= last; number++) next.add(number);
-  }
-  selected = next; updateCount(); drawGallery();
-};
-$("numbers").onkeydown = event => { if (event.key === "Enter") $("apply").click(); };
 async function imageInto(image, number, size, output = false) {
   const key = [number,size,output].join("-");
   try {
@@ -146,6 +166,7 @@ async function imageInto(image, number, size, output = false) {
     if (!url) {
       const data = await call("image",{number,size,output});
       if (!image.isConnected) return;
+      if (images.has(key)) { image.src = images.get(key); return; }
       url = URL.createObjectURL(new Blob([data],{type:"image/png"}));
       if (images.size >= 60) {
         const first = images.keys().next().value;
@@ -154,7 +175,7 @@ async function imageInto(image, number, size, output = false) {
       images.set(key,url);
     }
     image.src = url;
-  } catch (error) { if (image.isConnected) report(error); }
+  } catch (error) { if (image.isConnected && error.name !== "AbortError") { image.alt = "Preview unavailable. You can still select this page."; image.classList.add("failed"); console.warn(error); } }
 }
 function table(headers, rows) {
   const wrapper = make("div",undefined,"scroll-table"), table = make("table");
@@ -166,44 +187,9 @@ function table(headers, rows) {
   }
   wrapper.append(table); return wrapper;
 }
-function drawGallery() {
-  const box = $("gallery"); box.replaceChildren();
-  if ($("view").value === "Detection results") {
-    const rows = pages.filter(p => p.detection).map(p => [p.number,p.detection.kind,p.detection.reasons.join(" · "),selected.has(p.number) ? "Yes" : "No"]);
-    box.append(rows.length ? table(["Original page","Suggestion","Matched evidence","Selected"],rows) :
-      make("p","No cover, index, or experiment title matched the detection rules."));
-    return;
-  }
-  if (pages.length > 8) {
-    const bar = make("div",undefined,"pager"), label = make("label","Show originals "), select = make("select");
-    for (let i = 0; i < pages.length; i += 8) select.add(new Option((i+1) + "–" + Math.min(i+8,pages.length) + " of " + pages.length,i));
-    select.value = rangeStart;
-    select.onchange = () => { rangeStart = Number(select.value); drawGallery(); box.querySelector("select").focus(); };
-    label.append(select); bar.append(label); box.append(bar);
-  }
-  const grid = make("div",undefined,"grid"); box.append(grid);
-  for (const page of pages.slice(rangeStart,rangeStart+8)) {
-    const card = make("article",undefined,"card"), thumb = make("button",undefined,"thumb");
-    thumb.setAttribute("aria-label","Enlarge original page " + page.number);
-    thumb.onclick = () => inspect(page.number);
-    const image = make("img"); image.alt = "Original page " + page.number;
-    const info = make("div",undefined,"card-text");
-    info.append(make("h3","Page " + page.number),make("small",page.detection?.kind || (page.blank ? "Confirmed blank" : "Ordinary page")));
-    const check = make("input"); check.type = "checkbox"; check.checked = selected.has(page.number);
-    check.disabled = selectionMode() === "Automatic"; check.setAttribute("aria-label","Select original page " + page.number);
-    const label = make("label",undefined,"check"), caption = make("span",check.checked ? "Selected" : "Select page");
-    check.onchange = () => {
-      if (check.checked) selected.add(page.number); else selected.delete(page.number);
-      caption.textContent = check.checked ? "Selected" : "Select page"; updateCount();
-    };
-    label.append(check,caption); info.append(label); thumb.append(image); card.append(thumb,info); grid.append(card);
-    imageInto(image,page.number,320);
-  }
-}
-$("view").onchange = drawGallery;
 function dialog(title) {
   $("modal-title").textContent = title; $("modal-body").replaceChildren();
-  $("modal").showModal(); return $("modal-body");
+  if (!$("modal").open) $("modal").showModal(); return $("modal-body");
 }
 $("close").onclick = () => $("modal").close();
 $("help").onclick = () => {
@@ -221,59 +207,3 @@ $("help").onclick = () => {
   }
   body.append(credits);
 };
-async function inspect(number) {
-  const body = dialog("Original page " + number), details = make("details"), image = make("img");
-  const text = make("pre"); details.append(make("summary","Read extracted text"),text);
-  image.alt = "Original page " + number; body.append(details,image); imageInto(image,number,1450);
-  try { text.textContent = (await call("text",{number})).trim() || "This page has no extractable text."; }
-  catch (error) { report(error); }
-}
-$("prepare").onclick = async () => {
-  clearError(); busy(true); status("Arranging the sheets and checking the finished PDF…");
-  try {
-    const result = await call("export",choices()); plan = result.plan;
-    if (downloadUrl) URL.revokeObjectURL(downloadUrl);
-    for (const [key,url] of images) if (key.endsWith("-true")) { URL.revokeObjectURL(url); images.delete(key); }
-    downloadUrl = URL.createObjectURL(new Blob([result.data],{type:"application/pdf"}));
-    $("download").href = downloadUrl; $("download").download = filename.replace(/\.pdf$/i,"") + "_print.pdf";
-    const total = plan.slots.length, sheets = Math.ceil(total/2);
-    $("print-summary").textContent = total + " output pages · " + sheets + " double-sided " + (sheets === 1 ? "sheet" : "sheets");
-    $("sheet").max = sheets; $("sheet").value = 1; $("lookup").max = pages.length; $("lookup").value = 1;
-    const alignment = plan.slots.filter(s => s.role === "Alignment blank").length;
-    $("stats").replaceChildren(table(["Measure","Pages"],[["Original pages",pages.length],["Selected pages",selected.size],
-      ["Original blanks removed",plan.removed],["Blanks added for alignment",alignment],
-      ["Blank backs added",plan.inserted-alignment],["Total blanks added",plan.inserted],["Final pages",total]]));
-    $("mapping").replaceChildren(table(["Original page","Output page","Status"],pages.map(p => {
-      const position = plan.mapping[p.number]; return [p.number,position ?? "—",position ? plan.slots[position-1].role : "Removed blank"];
-    })));
-    status(""); showStep(2); showSheet(); locate();
-  } catch (error) { status(""); report(error); }
-  finally { busy(false); }
-};
-function showSheet() {
-  if (!$("sheet").value || !$("sheet").checkValidity()) return;
-  const number = Number($("sheet").value); $("sides").replaceChildren();
-  for (const [i,label] of ["Front of sheet","Back of sheet"].entries()) {
-    const slot = plan.slots[(number-1)*2+i], figure = make("figure");
-    figure.append(make("h3",label)); $("sides").append(figure);
-    if (!slot) { figure.append(make("figcaption","Unused back of the final sheet")); continue; }
-    let description = "Original page " + slot.source;
-    if (slot.role === "Special") description = "Selected original page " + slot.source;
-    if (slot.role === "Blank reverse") description = "Blank back for original page " + slot.associated_special;
-    if (slot.role === "Alignment blank") description = "Blank to move original page " + slot.associated_special + " to a sheet front";
-    figure.append(make("figcaption","Output page " + slot.output_position + " · " + description));
-    const image = make("img"); image.alt = label + ", " + description; figure.append(image);
-    imageInto(image,slot.output_position,720,true);
-  }
-}
-function locate() {
-  const input = $("lookup"), number = Number(input.value), valid = input.value && input.checkValidity();
-  const pos = valid && plan.mapping[number]; sheetTarget = pos ? Math.ceil(pos/2) : null;
-  $("location").textContent = !valid ? "Enter an original page from 1 to " + pages.length + "." :
-    pos ? "Original page " + number + " is output page " + pos + ", on the " + (pos%2 ? "front" : "back") + " of sheet " + sheetTarget + "." :
-    "Original page " + number + " was removed as a confirmed blank.";
-  $("jump").hidden = !pos;
-}
-$("sheet").oninput = showSheet; $("lookup").oninput = locate;
-$("jump").onclick = () => { $("sheet").value = sheetTarget; showSheet(); $("sheet").focus(); };
-$("edit").onclick = () => { clearError(); showStep(1); };

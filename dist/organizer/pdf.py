@@ -32,8 +32,8 @@ class Result:
 
     @property
     def reused(self) -> int:
-        """Optimization reconstructs every required spacer."""
-        return 0
+        """Count preserved original pages used for required blank backs."""
+        return self.plan.count("Original blank reverse")
 
 
 def open_pdf(data: bytes) -> pymupdf.Document:
@@ -97,8 +97,16 @@ def extract_evidence(doc: pymupdf.Document) -> list[PageEvidence]:
     """Read the source evidence independently of the current detection rules."""
     pages = []
     for number, page in enumerate(doc, 1):
-        text = page.get_text()
-        pages.append(PageEvidence(number, page.rect.width, page.rect.height, confirmed_blank(page, text), text))
+        try:
+            text = page.get_text()
+        except (RuntimeError, ValueError):
+            pages.append(PageEvidence(number, page.rect.width, page.rect.height, False, ""))
+            continue
+        try:
+            blank = confirmed_blank(page, text)
+        except (RuntimeError, ValueError):
+            blank = False
+        pages.append(PageEvidence(number, page.rect.width, page.rect.height, blank, text))
     return pages
 
 
@@ -127,6 +135,14 @@ def render(data: bytes, number: int, longest_edge: int) -> bytes:
 def removable_blanks(pages: list[PageInfo], optimize: bool) -> set[int]:
     """Keep blank evidence separate from the user's selection of originals."""
     return {p.number for p in pages if p.blank} if optimize else set()
+
+
+def reusable_backs(pages: list[PageInfo], optimize: bool) -> set[int]:
+    """Reuse a confirmed blank only when its printed size matches its sheet front."""
+    if optimize:
+        return set()
+    return {back.number for front, back in zip(pages, pages[1:])
+            if back.blank and (back.width, back.height) == (front.width, front.height)}
 
 
 def append_blank(output: pymupdf.Document, front: pymupdf.Page) -> None:
@@ -182,6 +198,8 @@ def validate_pdf(data: bytes, original: pymupdf.Document, plan: PagePlan) -> Non
                 expected = original[slot.source - 1]
                 if page.xref != expected.xref:
                     raise ValueError(f"Output page {slot.output_position} has the wrong original identity.")
+            if slot.role == "Original blank reverse" and not confirmed_blank(page, page.get_text()):
+                raise ValueError("A preserved reverse must be completely blank.")
             if (page.rotation != expected.rotation or page.mediabox != expected.mediabox
                     or page.cropbox != expected.cropbox or (page.rect - expected.rect).norm() >= 0.01):
                 raise ValueError(f"Output page {slot.output_position} has the wrong paper geometry.")
@@ -194,11 +212,11 @@ def organize(data: bytes, selected: set[int], *, optimize: bool = True,
         pages = [item.classify() for item in extract_evidence(original)]
         removable = removable_blanks(pages, optimize)
         if plan is None:
-            plan = create_page_plan(len(pages), selected, removable)
+            plan = create_page_plan(len(pages), selected, removable, reusable_backs=reusable_backs(pages, optimize))
         else:
             if plan.original_count != len(pages):
                 raise ValueError("The reviewed plan belongs to a different document.")
-            validate_plan(plan, checked_numbers(selected, len(pages)), removable)
+            validate_plan(plan, checked_numbers(selected, len(pages)), removable, reusable_backs(pages, optimize))
         output = assemble(data, original, plan)
         validate_pdf(output, original, plan)
     return Result(output, plan)

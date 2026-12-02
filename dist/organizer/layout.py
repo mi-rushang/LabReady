@@ -16,7 +16,7 @@ class PageInfo:
     detection: Detection | None = None
 
 
-Role = Literal["Original", "Special", "Alignment blank", "Blank reverse"]
+Role = Literal["Original", "Special", "Alignment blank", "Blank reverse", "Original blank reverse"]
 
 
 @dataclass(frozen=True)
@@ -67,31 +67,37 @@ def checked_numbers(numbers: Iterable[int], total: int) -> set[int]:
 
 
 def create_page_plan(total_pages: int, special_pages: Iterable[int],
-                     confirmed_blank_pages: Iterable[int]) -> PagePlan:
+                     confirmed_blank_pages: Iterable[int], *, reusable_backs: Iterable[int] = ()) -> PagePlan:
     """Lay out the retained originals once, using only the growing output's parity."""
     if type(total_pages) is not int or total_pages < 1:
         raise ValueError("A PDF must contain at least one original page.")
     special = checked_numbers(special_pages, total_pages)
     removable = checked_numbers(confirmed_blank_pages, total_pages) - special
+    reusable = checked_numbers(reusable_backs, total_pages) - special - removable
+    reused = set()
     entries: list[tuple[int | None, Role, int | None]] = []
     for original in range(1, total_pages + 1):
-        if original in removable:
+        if original in removable or original in reused:
             continue
         next_output_position = len(entries) + 1
         if original in special:
             if next_output_position % 2 == 0:
                 entries.append((None, "Alignment blank", original))
             entries.append((original, "Special", None))
-            entries.append((None, "Blank reverse", original))
+            if original + 1 in reusable:
+                reused.add(original + 1)
+                entries.append((original + 1, "Original blank reverse", original))
+            else:
+                entries.append((None, "Blank reverse", original))
         else:
             entries.append((original, "Original", None))
     slots = tuple(Slot(position, *entry) for position, entry in enumerate(entries, 1))
     plan = PagePlan(total_pages, slots)
-    validate_plan(plan, special, removable)
+    validate_plan(plan, special, removable, reusable)
     return plan
 
 
-def validate_plan(plan: PagePlan, special: set[int], removable: set[int]) -> None:
+def validate_plan(plan: PagePlan, special: set[int], removable: set[int], reusable: set[int] | None = None) -> None:
     """Check the exact retained sequence and both neighbors of every generated blank."""
     required = [n for n in range(1, plan.original_count + 1) if n not in removable or n in special]
     if [s.source for s in plan.slots if s.source is not None] != required:
@@ -101,11 +107,18 @@ def validate_plan(plan: PagePlan, special: set[int], removable: set[int]) -> Non
             raise ValueError("Output positions must be consecutive.")
         following = plan.slots[position] if position < len(plan.slots) else None
         if slot.source is not None:
+            if slot.role == "Original blank reverse":
+                front = plan.slots[position - 2]
+                if (position % 2 or slot.source in special or slot.source not in (reusable or set())
+                        or front.role != "Special"
+                        or front.source != slot.source - 1 or front.source != slot.associated_special):
+                    raise ValueError("An original blank must be an eligible reverse of its preceding title.")
+                continue
             expected_role = "Special" if slot.source in special else "Original"
             if slot.role != expected_role or slot.associated_special is not None:
                 raise ValueError("An original page has the wrong classification.")
             if slot.role == "Special" and (position % 2 == 0 or following is None
-                                           or following.role != "Blank reverse"):
+                                           or following.role not in ("Blank reverse", "Original blank reverse")):
                 raise ValueError("A selected page needs an odd position and a blank reverse.")
         else:
             if slot.role not in ("Alignment blank", "Blank reverse") or position % 2:
