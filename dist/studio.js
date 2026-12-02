@@ -136,23 +136,8 @@ async function openFile(file) {
   }
   finally { busy(false); status(""); $("file").value = ""; }
 }
-async function openSample(path, name) {
-  clearError(); busy(true); status("Opening the sample manual…");
-  try {
-    const response = await fetch(path);
-    if (!response.ok) throw new Error("The sample could not be opened. Choose a PDF or try again.");
-    await openFile(new File([await response.blob()], name, {type:"application/pdf"}));
-  } catch (error) { busy(false); status(""); report(error); }
-}
 $("choose").onclick = () => $("file").click();
 $("file").onchange = () => { if ($("file").files.length) openFile($("file").files[0]); };
-$("sample").onclick = () => openSample("sample.pdf","Sample lab manual.pdf");
-fetch("local-manuals.json").then(response => response.json()).then(items => {
-  for (const {name, path, title} of items) {
-    const button = make("button",title,"text-btn");
-    button.onclick = () => openSample(path,name); $("local-samples").append(button);
-  }
-}).catch(() => {});
 for (const name of ["dragover","dragleave","drop"]) $("drop").addEventListener(name, event => {
   event.preventDefault(); $("drop").classList.toggle("dragging", name === "dragover");
   if (name === "drop" && !$("start").inert && event.dataTransfer.files.length) openFile(event.dataTransfer.files[0]);
@@ -194,7 +179,7 @@ function dialog(title) {
 $("close").onclick = () => $("modal").close();
 $("help").onclick = () => {
   const list = make("ol");
-  for (const line of ["Choose your PDF or try the sample manual.",
+  for (const line of ["Choose a PDF from your device.",
     "Review the suggested cover, index and experiment title pages. Select any others that need a blank back.",
     "Preview both sides of each sheet, then download your separate print copy."]) list.append(make("li",line));
   const body = dialog("How it works"); body.append(list);
