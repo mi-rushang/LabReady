@@ -1,28 +1,8 @@
-# Labready usage analytics
+# Optional PostHog product analytics
 
-## View the production report in Cloudflare
+For the connected Labready deployment, open **Cloudflare → Labready → Settings → Build → Build variables and secrets**. Set `POSTHOG_KEY` to the Labready project's public token and `POSTHOG_HOST` to its regional ingestion URL. Save and rebuild. The connected `main` build supplies the production environment and Labready hostname automatically. The public token enables event ingestion. Create and view dashboards while signed in to PostHog.
 
-Open **Storage & databases → D1 SQL Database → labready-usage → Console** in your Cloudflare account. Run this query to see daily totals (UTC). The first accepted opt-in event creates the tables. Dates without events have no row.
-
-```sql
-SELECT * FROM daily_report ORDER BY day DESC LIMIT 30;
-```
-
-For a device breakdown and the number of events at each workflow step, run the following query.
-
-```sql
-SELECT device, event, SUM(occurrences) AS total
-FROM daily_events WHERE day >= date('now','-29 days')
-GROUP BY device, event ORDER BY device, event;
-```
-
-Opens count consenting visits, including refreshes. The export failure percentage uses completed attempts (successes plus failures). Average export seconds and page totals use validated exports. The corrected review percentage counts reviews with a manual addition or removal. Download clicks measure a button press. These totals cannot identify unique students or link several steps to one person. Blocked and interrupted requests can reduce the totals.
-
-The shared production URL uses Cloudflare only. Its write-only endpoint updates daily counters. The report is private to people with D1 access in your account. Mark your browser with `?internal=1` before using the app to exclude your own activity. [Cloudflare D1 dashboard](https://developers.cloudflare.com/d1/get-started/)
-
-## Optional PostHog on separately configured installations
-
-### Create the project
+## Create the project
 
 1. Create a PostHog Cloud account, choose the US or EU region, and create a project for this app. Start with Product Analytics. Keep replay, surveys, automatic event collection and exception tracking off. Use a project accessible only to you or explicitly authorized collaborators.
 2. In **Settings → Project** copy the **project token** (public ingestion key beginning with `phc_`). Use `https://us.i.posthog.com` or `https://eu.i.posthog.com` to match your account. The frontend needs no personal API token, administrative credentials or Cloudflare access token.
@@ -58,6 +38,7 @@ Open **Dashboards → New dashboard → Blank**, name it **Labready adoption**, 
 | Estimated visitors | Trends → app_opened → Unique users. Label it **Consenting page visits (estimated visitors)**. Refreshes or consent cycles create fresh IDs; blocked and opted-out users are absent. |
 | PDF load attempts | Trends → totals of pdf_loaded and pdf_load_failed, formula A+B. Abandoned loads can be missing. |
 | Processing attempts / successful PDFs | Two total-event series: pdf_generation_started and pdf_generated. |
+| Download clicks | Trends → total events → pdf_download_clicked. A click records the browser download request. |
 | Failure rate | Trends → A = pdf_generation_failed totals; B = pdf_generation_started totals; formula 100*A/B. Omit periods with B=0. A closed tab can leave an unmatched start. |
 | Original pages processed | pdf_generated → aggregation **sum of event property** original_page_count. Counts work per successful export. |
 | Blank pages inserted | Two pdf_generated property sums: alignment_blanks_inserted and reverse_blanks_inserted; formula A+B. |

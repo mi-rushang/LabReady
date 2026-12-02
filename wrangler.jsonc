@@ -2,8 +2,6 @@
   "name": "labready",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "main": "usage-worker.js",
-  "d1_databases": [{ "binding": "USAGE", "database_name": "labready-usage" }],
   "build": { "command": "npm run build", "watch_dir": ["dist", "build.mjs"] },
-  "assets": { "directory": "./public", "not_found_handling": "404-page", "run_worker_first": ["/api/usage"] }
+  "assets": { "directory": "./public", "not_found_handling": "404-page" }
 }

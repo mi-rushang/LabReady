@@ -4,13 +4,14 @@ import {dirname,join} from "node:path";
 import {fileURLToPath} from "node:url";
 process.chdir(fileURLToPath(new URL(".",import.meta.url)));
 
-const env = process.env.APP_ENV || "development";
+const labreadyRelease = process.env.WORKERS_CI === "1" && process.env.WORKERS_CI_BRANCH === "main";
+const env = process.env.APP_ENV || (labreadyRelease ? "production" : "development");
 if (!["production","development","test"].includes(env)) throw Error("Invalid APP_ENV");
 const key = process.env.POSTHOG_KEY || "";
 if (key && !/^phc_[a-zA-Z0-9]+$/.test(key)) throw Error("Expected a public phc_ project ingestion key.");
 const host = process.env.POSTHOG_HOST || "https://us.i.posthog.com";
 if (!["https://us.i.posthog.com","https://eu.i.posthog.com"].includes(host)) throw Error("Choose the US or EU PostHog ingestion host.");
-const origin = process.env.SITE_ORIGIN || "";
+const origin = process.env.SITE_ORIGIN || (labreadyRelease ? "https://labready.mailrushang-official.workers.dev" : "");
 if (origin && (new URL(origin).origin !== origin || !origin.startsWith("https://"))) throw Error("SITE_ORIGIN must be a bare HTTPS origin.");
 if (key && env === "production" && !origin) throw Error("Set SITE_ORIGIN to restrict production analytics.");
 const files = ["index.html","mark.svg","studio.css","studio.js","review.js","sheets.js","pdf-worker.js","bridge.py",
@@ -40,4 +41,4 @@ const escape = v=>v.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll(
 html=html.replace('id="metrics-config"', 'id="metrics-config" data-env="'+env+'" data-key="'+key+'" data-host="'+host+'" data-origin="'+escape(origin)+'"');
 if(origin) html=html.replace("</head>",'<link rel="canonical" href="'+escape(origin)+'/"><meta property="og:url" content="'+escape(origin)+'/"></head>');
 await writeFile("public/index.html",html);
-console.log("Built "+allowed.size+" static files. Cloudflare usage sharing is opt-in on the production hostname.");
+console.log("Built "+allowed.size+" static files. Analytics "+(key && env==="production"?"available after consent":"disabled")+".");

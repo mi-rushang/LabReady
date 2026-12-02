@@ -5,9 +5,7 @@ import {resolve,extname} from "node:path";
 import {fileURLToPath} from "node:url";
 import {chromium} from "playwright-core";
 const pub=fileURLToPath(new URL("../public/",import.meta.url));
-import {productionOrigin,safeFields} from "../dist/analytics-schema.js";
-const native = process.argv.includes("--cloudflare");
-const origin=native?productionOrigin:"https://studio.example.test", ingest=native?origin+"/api/usage":"https://eu.i.posthog.com", key="phc_QAonly";
+const origin="https://studio.example.test", ingest="https://eu.i.posthog.com", key="phc_QAonly";
 const browser=await chromium.launch({executablePath:process.env.BROWSER_PATH ||
   "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",headless:true});
 const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true,
@@ -36,15 +34,6 @@ await context.route("**/*",async route=>{
   if(!["http:","https:"].includes(url.protocol)) return route.continue();
   const body=req.postData() || "";
   requests.push([url.href,req.method(),body]);
-  if(native && url.href===ingest){
-    if(blocked)return route.abort();
-    const packet=JSON.parse(body);
-    assert.deepEqual(Object.keys(packet).sort(),["device","event","fields"]);
-    assert.equal(packet.device,"mobile");
-    assert.deepEqual(safeFields(packet.event,packet.fields,true),packet.fields);
-    events.push({event:packet.event,properties:packet.fields});
-    return route.fulfill({status:204});
-  }
   if(url.origin===ingest){
     if(blocked)return route.abort();
     const cors={"access-control-allow-origin":origin,"access-control-allow-headers":"*","access-control-allow-methods":"POST, OPTIONS"};
@@ -60,7 +49,6 @@ await context.route("**/*",async route=>{
   }
   if(url.origin!==origin || req.method()!=="GET"){unexpected.push(url.href);return route.abort()}
   if(blockModule && url.pathname==="/analytics.js")return route.abort();
-  if(native && (url.pathname==="/vendor/posthog.js" || url.pathname==="/analytics-frame.html")) unexpected.push(url.href);
   if(blockSdk && url.pathname==="/vendor/posthog.js")return route.abort();
   const name=url.pathname.slice(1)||"index.html";
   try{
@@ -94,6 +82,7 @@ try{
   const props=events.find(e=>e.event==="pdf_generated").properties;
   assert.equal(props.output_page_count,2);assert.equal(props.existing_blanks_removed,1);assert.equal(props.reverse_blanks_inserted,1);
   const global=["token","distinct_id","$process_person_profile","$geoip_disable","environment","sample_document","app_version","device_category"];
+  const {safeFields}=await import("../dist/analytics-schema.js");
   for(const event of events){
     assert.deepEqual(Object.keys(event.properties).filter(k=>!global.includes(k)).sort(),Object.keys(safeFields(event.event,event.properties)).sort());
     assert.ok(Object.keys(event).every(k=>["event","properties","timestamp","uuid"].includes(k)),Object.keys(event).join(","));
@@ -119,5 +108,5 @@ try{
   await page.goto(origin+"/?internal=1");await page.locator(".metrics-pref summary").click();
   assert.ok(await page.locator("#analytics-choice").isDisabled());
   await upload();await prepare();assert.equal(events.length,beforeInternal);
-  console.log("PASS:",native?"Cloudflare":"PostHog","wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked analytics, local PDF upload/export/download, 390px layout.");
+  console.log("PASS: real SDK wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked SDK/ingest, local PDF upload/export/download, 390px layout.");
 }finally{await browser.close()}
