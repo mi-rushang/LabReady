@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Rushang Hajare
+# SPDX-License-Identifier: Apache-2.0
+
 """Browser bindings for the same organizer used by the desktop app."""
 
 import json

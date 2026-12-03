@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 import sdk from "./vendor/posthog.js";
 import {safeFields} from "./analytics-schema.js";
 let initialized=false;

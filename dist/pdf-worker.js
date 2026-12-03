@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 // One worker owns one document. Terminating it releases its files and Python heap.
 importScripts("runtime/pyodide.js");
 const runtime = new URL("runtime/", self.location.href).href;

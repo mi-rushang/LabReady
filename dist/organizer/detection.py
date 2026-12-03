@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Rushang Hajare
+# SPDX-License-Identifier: Apache-2.0
+
 """Explainable rules for the three kinds of right-hand pages."""
 
 import re

@@ -13,10 +13,9 @@
 
 ## Verify locally
 
-Use Node 24 and npm. In PowerShell:
+Use Node 24 and npm. Run the following from the checkout root in PowerShell.
 
 ```powershell
-cd E:\Smart_PDF_Organizer\print-studio
 npm.cmd ci
 npm.cmd run build
 npm.cmd run check:deploy
@@ -27,7 +26,7 @@ The last command uses installed Edge on Windows. Set `BROWSER_PATH` to your Chro
 
 ## Configure a free-subdomain release
 
-1. When ready to authorize publication, use a **private** GitHub repository named `Labready` containing the contents of `print-studio/` including the tracked `dist/`, package and lock files, build script, and Wrangler configuration. If embedding it as a normal directory in a larger repository, check that GitHub shows its actual files. The current workspace uses a nested Git checkout. The older Streamlit deployment branch has different files.
+1. The Labready checkout contains the tracked `dist/`, package and lock files, build script, notices and Wrangler configuration. Its `main` branch is connected to production. Keep local preparation separate from an authorized deployment. The older Streamlit application lives in a separate workspace.
 2. In Cloudflare choose **Workers & Pages → Create application → Import a repository** (the Git integration). Connect GitHub, grant the Cloudflare GitHub App access to that repository only, then select the production branch. A push to the connected branch can publish automatically.
 3. Use Worker name `labready`, matching `wrangler.jsonc`. Set root to the repository root for a standalone checkout or `print-studio` in a monorepo. Leave the dashboard build command empty and use `npx wrangler deploy` as the deploy command. Wrangler runs `npm run build` to generate `public/` on every deployment. The build system installs locked dependencies. Leave preview branch builds disabled if unnecessary.
 4. Deploy the static app and its totals Worker. Wrangler binds the `labready-usage` D1 database and registers a five-minute cron trigger. The Worker creates the `pending_usage_totals` table automatically. A successful PostHog batch clears its counters. Copy the HTTPS workers.dev URL.

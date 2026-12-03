@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 // Run after npm run build. Only the test browser sees this synthetic origin/key.
 import assert from "node:assert/strict";
 import {readFile,access} from "node:fs/promises";
