@@ -1,5 +1,7 @@
 # Labready
 
+Developed by [Rushang Hajare](https://github.com/mi-rushang).
+
 Labready prepares college lab manuals for double-sided printing. Choose the title or assessment pages that need a blank back, review a sheet-by-sheet preview, and download a separate print-ready PDF. The original file stays on the user's device. [Open Labready](https://labready.mailrushang-official.workers.dev/)
 
 ![Labready upload screen with a PDF drop zone and a diagram of a title page with a blank back](docs/screenshots/upload.png)
