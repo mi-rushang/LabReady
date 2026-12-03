@@ -5,6 +5,7 @@
   "name": "labready",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
+  "previews": {},
   "main": "totals-worker.js",
   "d1_databases": [{ "binding": "TOTALS", "database_name": "labready-usage" }],
   "triggers": { "crons": ["*/5 * * * *"] },
