@@ -28,6 +28,22 @@ INDEX_TABLE = re.compile(
 SCORED_CRITERION = re.compile(
     r"\b(regularity|(?:practical\s+)?performances?|understanding(?:\s*\(\s*viva\s*\))?|viva)\s*\(\s*\d+\s*\)"
 )
+LESSON_SECTION = re.compile(
+    r"^[ \t]*(?:\d+[.)][ \t]*)?(introduction|objectives?|theory|procedure|algorithm)"
+    r"[ \t]*:?[ \t]*$", re.IGNORECASE | re.MULTILINE,
+)
+
+
+def has_lesson_content(text: str) -> bool:
+    """Look for distinct lesson headings with instructional text underneath."""
+    sections = list(LESSON_SECTION.finditer(text))
+    populated = set()
+    for index, section in enumerate(sections):
+        end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
+        body = text[section.end():end].lstrip().splitlines()
+        if body and len(re.findall(r"\b[^\W\d_]+\b", body[0])) >= 5:
+            populated.add(section[1].lower().rstrip("s"))
+    return len(populated) >= 2
 
 
 def detect(number: int, text: str) -> Detection | None:
@@ -42,6 +58,8 @@ def detect(number: int, text: str) -> Detection | None:
         return Detection("Index", ("Serial number, title, date and signature columns", "Numbered entries"))
     if number == 1 and re.search(r"\b(?:lab(?:oratory)?|practical)\s+manual\b", flat):
         return Detection("Cover", ("First PDF position", "Lab or practical manual title"))
+    if has_lesson_content(text.replace("\r\n", "\n")):
+        return None
     fields = tuple(label for label, pattern in FIELDS.items() if re.search(pattern, flat))
     experiment = re.search(r"\b(?:experiment|practical)\s*(?:(?:no\.?|number)\b|[#:\s–—-]*\d)", flat)
     grading = any(label in fields for label in ("Assessment date", "Particulars", "Teacher signature"))
