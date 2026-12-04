@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 const $ = id => document.getElementById(id);
 const make = (tag, text, className) => {
@@ -208,6 +211,13 @@ $("help").onclick = $("footer-help").onclick = () => {
   contact.href = "https://github.com/mi-rushang/LabReady/issues/new";
   contact.target = "_blank"; contact.rel = "noopener noreferrer"; body.append(contact);
   const credits = make("details"); credits.append(make("summary","Software and licenses"));
+  if (document.getElementById("metrics-config").hasAttribute("data-env")) {
+    const attribution = make("p","Labready was developed by Rushang Hajare. ");
+    for (const [label,href] of [["Apache License 2.0","LICENSE"],["Developer notice","NOTICE"],["Third-party notices","THIRD_PARTY_NOTICES.md"]]) {
+      const link = make("a",label); link.href = href; attribution.append(link," ");
+    }
+    credits.append(attribution);
+  }
   for (const [label,href] of [["PyMuPDF 1.28.2","https://github.com/pymupdf/PyMuPDF/tree/1.28.2"],
     ["PyMuPDF license","runtime/PyMuPDF-COPYING.txt"],["Pyodide 0.29.3","https://github.com/pyodide/pyodide/tree/0.29.3"],
     ["Pyodide license","runtime/Pyodide-LICENSE.txt"],["DM Sans license","fonts/DM-License.txt"],

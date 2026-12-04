@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 // Apply the same typed, per-event contract before queuing and after SDK enrichment.
 const pages = ["original_page_count","document_type"];
 const selection = ["selected_page_count","automatically_detected_count","manually_added_count","manually_removed_count"];

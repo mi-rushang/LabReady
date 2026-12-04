@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 import {safeFields} from "./analytics-schema.js";
 const config=document.getElementById("metrics-config").dataset;
 const checkbox=document.getElementById("analytics-choice"), note=document.getElementById("analytics-state");

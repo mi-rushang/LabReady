@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 "use strict";
 function sheetNumbers() {
   if ($("sheet-filter").value === "selected") return plan.slots.filter(s=>s.role === "Special").map(s=>Math.ceil(s.output_position/2));

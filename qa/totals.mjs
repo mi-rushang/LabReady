@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 // Run after a production build with a synthetic origin and token.
 import assert from "node:assert/strict";
 import {getPlatformProxy} from "wrangler";

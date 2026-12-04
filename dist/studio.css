@@ -1,3 +1,6 @@
+/* SPDX-FileCopyrightText: 2026 Rushang Hajare */
+/* SPDX-License-Identifier: Apache-2.0 */
+
 @font-face{font-family:Instrument Serif;src:url(fonts/Instrument-Regular.ttf);font-display:swap}
 @font-face{font-family:Instrument Serif;src:url(fonts/Instrument-Italic.ttf);font-style:italic;font-display:swap}
 :root {

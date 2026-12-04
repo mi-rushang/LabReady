@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Rushang Hajare
+# SPDX-License-Identifier: Apache-2.0
+
 """A one-based page plan. This module can run without a PDF library."""
 
 from dataclasses import dataclass

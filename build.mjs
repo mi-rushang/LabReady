@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Rushang Hajare
+// SPDX-License-Identifier: Apache-2.0
+
 // Build from the standalone, tracked browser distribution; Python is not needed on CI.
 import {readFile,writeFile,copyFile,mkdir,readdir} from "node:fs/promises";
 import {dirname,join} from "node:path";
@@ -25,7 +28,13 @@ const files = ["index.html","mark.svg","studio.css","studio.js","review.js","she
     "pymupdf-1.28.2-cp313-abi3-pyemscripten_2025_0_wasm32.whl"].map(n=>"runtime/"+n)];
 const vendor = {"vendor/posthog.js":"node_modules/posthog-js/dist/module.slim.no-external.js",
   "vendor/PostHog-LICENSE":"node_modules/posthog-js/LICENSE"};
-const allowed = new Set([...files,...Object.keys(vendor)]);
+// Only these repository notices may enter the public build.
+const notices = ["LICENSE","NOTICE","THIRD_PARTY_NOTICES.md",
+  ...["AGPL-3.0.txt","GPL-3.0.txt","CPython-3.13.2.txt","CPython-incorporated-software.rst",
+    "Emscripten-4.0.9.txt","Emscripten-AUTHORS.txt","Pyodide-stackframe.txt","MuPDF-COPYING.txt",
+    "MuPDF-third-party.rst","MuPDF-component-notices.txt","MuPDF-Droid-NOTICE.txt","MuPDF-Han-LICENSE.txt",
+    "MuPDF-Noto-COPYING.txt","pdfplumber.txt","PostHog-packages.txt","fflate-0.4.8.txt"].map(name=>"licenses/"+name)];
+const allowed = new Set([...files,...Object.keys(vendor),...notices]);
 // Refuse stray files in an existing output folder, including credentials or test PDFs.
 async function audit(dir,prefix="") {
   for (const f of await readdir(dir,{withFileTypes:true})) {
@@ -37,9 +46,14 @@ async function audit(dir,prefix="") {
 await mkdir("public",{recursive:true}); await audit("public");
 for (const name of allowed) {
   await mkdir(dirname(join("public",name)),{recursive:true});
-  await copyFile(vendor[name] || join("dist",name),join("public",name));
+  const source = notices.includes(name) ? name : vendor[name] || join("dist",name);
+  await copyFile(source,join("public",name));
 }
 let html = await readFile("public/index.html","utf8");
+const revision = process.env.WORKERS_CI_COMMIT_SHA;
+if (/^[a-f0-9]{40}$/i.test(revision || "")) {
+  html = html.replace('LabReady/tree/main" id="release-source"', 'LabReady/tree/'+revision+'" id="release-source"');
+}
 const escape = v=>v.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;");
 html=html.replace('id="metrics-config"', 'id="metrics-config" data-env="'+env+'" data-key="'+key+'" data-host="'+host+'" data-origin="'+escape(origin)+'"');
 if(origin) html=html.replace("</head>",'<link rel="canonical" href="'+escape(origin)+'/"><meta property="og:url" content="'+escape(origin)+'/"></head>');

@@ -7,8 +7,12 @@
     "wrangler": "4.170.0"
   },
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Rushang Hajare",
+  "repository": {"type": "git", "url": "https://github.com/mi-rushang/LabReady.git"},
   "scripts": {
     "build": "node --env-file-if-exists=.env build.mjs",
+    "test:notices": "node qa/notices.mjs",
     "check:deploy": "wrangler deploy --dry-run",
     "test:privacy": "node qa/privacy.mjs"
   },

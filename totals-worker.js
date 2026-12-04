@@ -1,3 +1,8 @@
+/*!
+ * SPDX-FileCopyrightText: 2026 Rushang Hajare
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import config from "./.wrangler/totals-config.json" with {type:"json"};
 import {safeFields} from "./dist/analytics-schema.js";
 

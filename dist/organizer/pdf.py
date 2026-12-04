@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Rushang Hajare
+# SPDX-License-Identifier: Apache-2.0
+
 """Read, render, and export PDFs entirely in memory with PyMuPDF."""
 
 import re

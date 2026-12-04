@@ -6,3 +6,11 @@ public/
 !.env.example
 .dev.vars*
 test-results/
+*.[pP][dD][fF]
+sample_pdfs/
+output/
+tmp/
+.venv/
+__pycache__/
+*.py[cod]
+*.log
