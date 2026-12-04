@@ -50,6 +50,10 @@ for (const name of allowed) {
   await copyFile(source,join("public",name));
 }
 let html = await readFile("public/index.html","utf8");
+const revision = process.env.WORKERS_CI_COMMIT_SHA;
+if (/^[a-f0-9]{40}$/i.test(revision || "")) {
+  html = html.replace('LabReady/tree/main" id="release-source"', 'LabReady/tree/'+revision+'" id="release-source"');
+}
 const escape = v=>v.replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;");
 html=html.replace('id="metrics-config"', 'id="metrics-config" data-env="'+env+'" data-key="'+key+'" data-host="'+host+'" data-origin="'+escape(origin)+'"');
 if(origin) html=html.replace("</head>",'<link rel="canonical" href="'+escape(origin)+'/"><meta property="og:url" content="'+escape(origin)+'/"></head>');

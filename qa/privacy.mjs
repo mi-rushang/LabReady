@@ -19,12 +19,18 @@ if(process.env.QA_DEBUG)page.on("console",message=>console.log(message.text()));
 let blocked=false, blockModule=false, blockSdk=false;
 const totals=[];
 const sentinel="SENSITIVE-manual-771", title="PRIVATE-STUDENT-992";
-function fixture(){
+function fixture(extraPages=0){
   const stream="BT /F1 16 Tf 72 700 Td (Lab Manual "+title+") Tj ET";
   const items=["<< /Type /Catalog /Pages 2 0 R >>","<< /Type /Pages /Count 2 /Kids [3 0 R 6 0 R] >>",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>",
     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>","<< /Length "+stream.length+" >>\nstream\n"+stream+"\nendstream",
     "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>"];
+  const kids=["3 0 R","6 0 R"];
+  for(let i=0;i<extraPages;i++){
+    items.push(items[5]);
+    kids.push(items.length+" 0 R");
+  }
+  items[1]="<< /Type /Pages /Count "+kids.length+" /Kids ["+kids.join(" ")+"] >>";
   let pdf="%PDF-1.4\n", offsets=[];
   items.forEach((obj,i)=>{offsets.push(pdf.length); pdf+=(i+1)+" 0 obj\n"+obj+"\nendobj\n"});
   const start=pdf.length;
@@ -68,26 +74,45 @@ await context.route("**/*",async route=>{
   }catch{return route.fulfill({status:404,body:""})}
 });
 const click=id=>page.locator("#"+id).click();
+async function openPrivacy(){
+  assert.equal(await page.locator(".metrics-pref summary").isVisible(),false);
+  await click("help");
+  await page.locator(".metrics-pref summary").click();
+}
 const upload=async()=>{await page.locator("#file").setInputFiles({name:sentinel+".pdf",mimeType:"application/pdf",buffer:fixture()});await page.locator("#review").waitFor()};
 const prepare=async()=>{await click("prepare");await page.locator("#result").waitFor()};
 const count=name=>events.filter(e=>e.event===name).length;
 async function eventually(fn){for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,50))}assert.ok(fn(),JSON.stringify(requests.slice(-5)).slice(-1500))}
 try{
   await access(resolve(pub,"runtime/pyodide.asm.wasm"));
-  await page.goto(origin);await page.locator(".metrics-pref summary").click();
+  await page.goto(origin);await openPrivacy();
   assert.equal(await page.locator("#analytics-choice").isChecked(),false);
   assert.equal(await page.locator("#usage-totals").isChecked(),true);
   await eventually(()=>totals.includes("app_opened"));
   assert.equal(requests.filter(([u])=>u.startsWith(ingest)).length,0);
   await click("analytics-choice");await eventually(()=>count("app_opened")===1);
+  await click("close");
   await page.locator("#file").setInputFiles({name:sentinel+".pdf",mimeType:"application/pdf",buffer:Buffer.from("invalid:"+title)});
   await page.locator("#error").waitFor();await upload();
+  await click("footer-help");
+  assert.equal(await page.locator("#modal-title").textContent(),"Help & FAQ");
+  await click("close");
+  await page.locator('[data-filter="selected"]').click();
+  await page.locator("#pick-1").click();
+  assert.equal(await page.locator("#gallery .card").count(),0);
+  await click("undo");
+  assert.equal(await page.locator("#pick-1").isChecked(),true);
+  await page.locator('[data-filter="all"]').click();
   // Explicitly add, then remove, a blank. Restore the suggestion and keep optimization enabled.
   await click("clear");await click("restore");await prepare();
   assert.equal(await page.locator("#sheet").getAttribute("max"),"1");
   const saved=page.waitForEvent("download");await click("download");const download=await saved;
   assert.equal(await download.failure(),null);
   assert.ok(download.suggestedFilename().includes(sentinel));
+  await page.locator('[data-vote="helpful"]').click();
+  await eventually(()=>totals.includes("print_copy_helpful"));
+  await page.getByText("Thank you for your feedback.").waitFor();
+  assert.equal(await page.locator("#vote-options").isVisible(),false);
   await click("edit");await prepare();await eventually(()=>count("pdf_download_clicked")===1);
   const wanted=["app_opened","pdf_load_failed","pdf_loaded","detection_completed","review_completed","pdf_generation_started","pdf_generated","preview_generated","pdf_download_clicked"];
   for(const event of wanted){
@@ -108,10 +133,10 @@ try{
   const corrections=events.filter(e=>e.event==="review_completed").at(-1).properties;
   assert.equal(corrections.manually_removed_count,1);
   assert.equal(corrections.manually_added_count,0);
-  await click("analytics-choice");const hits=requests.filter(([u])=>u.startsWith(ingest)).length;
+  await openPrivacy();await click("analytics-choice");const hits=requests.filter(([u])=>u.startsWith(ingest)).length;
   await page.reload();await upload();await prepare();
   assert.equal(requests.filter(([u])=>u.startsWith(ingest)).length,hits);
-  blocked=true;await page.locator(".metrics-pref summary").click();await click("analytics-choice");
+  blocked=true;await openPrivacy();await click("analytics-choice");
   await page.reload();await upload();await prepare();blockSdk=true;
   await page.reload();await upload();await prepare();blockModule=true;
   await page.reload();await upload();await prepare();
@@ -120,9 +145,10 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   blocked=blockModule=blockSdk=false;
   const beforeInternal=events.length;
-  await page.goto(origin+"/?internal=1");await page.locator(".metrics-pref summary").click();
+  await page.goto(origin+"/?internal=1");await openPrivacy();
   assert.ok(await page.locator("#analytics-choice").isDisabled());
   assert.match(await page.locator("#analytics-state").textContent(),/internal testing/);
+  await click("close");
   await upload();await prepare();assert.equal(events.length,beforeInternal);
   await page.evaluate(()=>localStorage.clear());
   for (const [signal,value,label] of [
@@ -145,12 +171,23 @@ try{
   assert.equal(await page.locator("#usage-totals").isChecked(),false);
   await upload();await prepare();
   assert.equal(totals.length,beforeOptOut);
-  await page.locator(".metrics-pref summary").click();
+  await openPrivacy();
   await click("usage-totals");
   await eventually(()=>totals.length===beforeOptOut+1);
   await click("usage-totals");
   await page.reload();
   assert.equal(await page.locator("#usage-totals").isChecked(),false);
   assert.equal(totals.length,beforeOptOut+1);
+  await page.locator("#file").setInputFiles({name:"batches.pdf",mimeType:"application/pdf",buffer:fixture(24)});
+  const pager=page.locator(".pager");
+  const prev=pager.getByRole("button",{name:"Previous"}), next=pager.getByRole("button",{name:"Next"});
+  await pager.waitFor();
+  assert.ok(await prev.isDisabled());
+  await next.click();
+  assert.ok(await page.locator("#original-13").isVisible());
+  await pager.locator("select").selectOption("24");
+  assert.ok(await next.isDisabled());
+  await prev.click();
+  assert.ok(await page.locator("#original-13").isVisible());
   console.log("PASS: real SDK wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked SDK/ingest, local PDF upload/export/download, 390px layout.");
 }finally{await browser.close()}

@@ -41,6 +41,6 @@ Open [the local app](http://127.0.0.1:8765). Use a small synthetic PDF to try a 
 
 Copyright 2026 Rushang Hajare. The original Labready code is available under the Apache License, Version 2.0, which permits personal and commercial use, modification and redistribution under its terms. When redistributing, include the license, give modified files prominent notices that you changed them, retain applicable notices, and carry forward applicable NOTICE attribution as described in section 4. [LICENSE](LICENSE) · [NOTICE](NOTICE)
 
-The bundled PyMuPDF/MuPDF engine has separate copyleft or commercial licensing terms. Anyone redistributing the runnable application should review the component terms and corresponding-source requirements. [Third-party licenses and compatibility](THIRD_PARTY_NOTICES.md)
+The bundled PyMuPDF/MuPDF engine is offered under GNU AGPL v3 or a separate Artifex commercial license. Anyone redistributing the runnable application should review the component terms and corresponding-source requirements. [Third-party licenses and compatibility](THIRD_PARTY_NOTICES.md)
 
 If Labready helps your class or you build on it, a voluntary credit such as “Built with Labready by Rushang Hajare” and a link to the [original repository](https://github.com/mi-rushang/LabReady) would be appreciated.

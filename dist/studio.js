@@ -17,6 +17,9 @@ let suggestions = [], previousPicks = null, activeFilter = "all";
 history.replaceState({step:0, doc:0}, "");
 function invalidateOutput() {
   plan = null;
+  $("feedback").hidden = true;
+  $("vote-options").hidden = true;
+  $("vote-state").textContent = "";
   if (downloadUrl) URL.revokeObjectURL(downloadUrl);
   downloadUrl = null;
   $("download").removeAttribute("href");
@@ -185,16 +188,28 @@ function table(headers, rows) {
   wrapper.append(table); return wrapper;
 }
 function dialog(title) {
+  $("privacy-settings").hidden = true;
+  $("privacy-settings").open = false;
   $("modal-title").textContent = title; $("modal-body").replaceChildren();
   if (!$("modal").open) $("modal").showModal(); return $("modal-body");
 }
 $("close").onclick = () => $("modal").close();
-$("help").onclick = () => {
+$("help").onclick = $("footer-help").onclick = () => {
   const list = make("ol");
   for (const line of ["Choose a PDF from your device.",
     "Review the suggested cover, index and experiment title pages. Select any others that need a blank back.",
     "Preview both sides of each sheet, then download your separate print copy."]) list.append(make("li",line));
-  const body = dialog("How it works"); body.append(list);
+  const body = dialog("Help & FAQ"); body.append(list);
+  for (const [question,answer] of [
+    ["Which pages need a blank back?", "Choose covers, indexes and standalone title sheets you want to print on the front of a new sheet. Leave lesson pages unchecked to print their content continuously."],
+    ["How do I fix a suggestion?", "Use Add blank back or uncheck Blank back added on the page card. Undo restores your last change. Page numbers in Review refer to the original PDF."],
+    ["Where is my print copy?", "Choose Download print-ready PDF and look in your browser’s downloads. Open the new file and print double-sided with skip blank pages turned off."]
+  ]) {
+    const item = make("details"); item.append(make("summary",question),make("p",answer)); body.append(item);
+  }
+  const contact = make("a","Ask for help on GitHub");
+  contact.href = "https://github.com/mi-rushang/LabReady/issues/new";
+  contact.target = "_blank"; contact.rel = "noopener noreferrer"; body.append(contact);
   const credits = make("details"); credits.append(make("summary","Software and licenses"));
   if (document.getElementById("metrics-config").hasAttribute("data-env")) {
     const attribution = make("p","Labready was developed by Rushang Hajare. ");
@@ -210,4 +225,5 @@ $("help").onclick = () => {
     const link = make("a",label); link.href = href; const p = make("p"); p.append(link); credits.append(p);
   }
   body.append(credits);
+  $("privacy-settings").hidden = false;
 };

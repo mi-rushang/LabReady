@@ -10,7 +10,8 @@ const schema = new Map(Object.entries({
   detection_completed:[...pages,"automatically_detected_count","existing_blanks_detected","detection_time_ms"],
   review_completed:["original_page_count",...selection], pdf_generation_started:["original_page_count","selected_page_count"],
   pdf_generated:[...result,"processing_time_ms"], pdf_generation_failed:["sanitized_error_code","processing_time_ms"],
-  preview_generated:["output_page_count","physical_sheet_count"], pdf_download_clicked:["output_page_count"]
+  preview_generated:["output_page_count","physical_sheet_count"], pdf_download_clicked:["output_page_count"],
+  print_copy_helpful:[], print_copy_unhelpful:[]
 }));
 export function safeFields(event, fields={}) {
   if (!schema.has(event)) return null;
