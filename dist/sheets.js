@@ -10,7 +10,7 @@ function describeSlot(slot) {
   if (slot.role === "Original blank reverse") return ["Original blank back","Original page "+slot.source+" supplies the blank reverse.","reverse"];
   const page = pages[slot.source-1];
   const kind = page.blank ? "Original blank page" : category(page);
-  return [kind,"Original page "+slot.source+(slot.role === "Special" ? " · Selected" : ""),slot.role === "Special" ? "special" : "ordinary"];
+  return [kind,"Original page "+slot.source+(slot.role === "Special" ? " · Blank back added" : ""),slot.role === "Special" ? "special" : "ordinary"];
 }
 function showSheet() {
   if (!plan) return;
@@ -80,7 +80,7 @@ function showResult() {
     const cell = make("div"); cell.append(make("strong",number),make("span",label)); metrics.append(cell);
   }
   $("ready-file").textContent = filename;
-  $("verified").textContent = selected.size ? selected.size+" selected "+(selected.size===1 ? "page verified" : "pages verified") : "Original content verified";
+  $("verified").textContent = selected.size ? selected.size+(selected.size===1 ? " blank back verified" : " blank backs verified") : "Original content verified";
   document.querySelectorAll(".checks li").forEach((li,i)=>li.hidden = !selected.size && i<2);
   $("lookup").max = pages.length; $("sheet").max = Math.ceil(total/2);
   const alignment = plan.slots.filter(s=>s.role==="Alignment blank").length;
@@ -120,5 +120,31 @@ $("edit").onclick = () => { clearError(); status(""); showStep(1); };
 $("download").onclick = event => {
   if (!plan || !downloadUrl) { event.preventDefault(); report(new Error("Preview the print copy again before downloading.")); return; }
   status("Download requested. Check your browser’s downloads. You can use the download button again.");
+  if ($("feedback").hidden) {
+    $("feedback").hidden = false;
+    $("vote-options").hidden = !$("usage-totals").checked;
+    for (const button of document.querySelectorAll("[data-vote]")) button.disabled = false;
+  }
   window.printMetrics?.track("pdf_download_clicked",{output_page_count:plan.slots.length});
+};
+for (const button of document.querySelectorAll("[data-vote]")) button.onclick = async () => {
+  if (!$("usage-totals").checked) {
+    $("vote-options").hidden = true;
+    $("vote-state").textContent = "You can leave feedback using the link below.";
+    return;
+  }
+  const ratedPlan = plan;
+  const buttons = document.querySelectorAll("[data-vote]");
+  for (const option of buttons) option.disabled = true;
+  try {
+    const response = await fetch("/api/count",{method:"POST",body:"print_copy_" + button.dataset.vote,credentials:"omit",referrerPolicy:"no-referrer"});
+    if (!response.ok) throw new Error("Feedback unavailable");
+    if (ratedPlan !== plan) return;
+    $("vote-options").hidden = true;
+    $("vote-state").textContent = "Thank you for your feedback.";
+  } catch {
+    if (ratedPlan !== plan) return;
+    $("vote-state").textContent = "Couldn’t send your answer. Try again or leave feedback on GitHub.";
+    for (const option of buttons) option.disabled = false;
+  }
 };

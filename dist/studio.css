@@ -132,3 +132,14 @@ dialog{max-width:calc(100vw - 24px);max-height:92dvh}.scroll-table{max-width:100
 .card .thumb{cursor:default}.card .check input{flex-shrink:0}h1[tabindex="-1"]:focus{outline:none}
 body:has(main [inert]:not([hidden])) #status{position:sticky;top:4px;z-index:4;box-shadow:0 0 0 1px var(--control)}
 @media(max-width:374px){.action-bar .action-icon{display:none}}
+.support{border-top:1px solid var(--rule);margin-top:2rem;display:flex;align-items:flex-start;flex-wrap:wrap;gap:0 1.5rem}
+.metrics-pref p{margin:.5rem 0}
+.pager{flex-wrap:wrap;gap:.5rem}
+.result-layout .download-bar{padding:0 0 1rem}
+#feedback{margin:1rem 0;padding:1rem;border:1px solid var(--rule);border-radius:8px}
+#feedback h3{margin:0 0 .5rem}
+#feedback a,#modal-body>a{display:inline-block;color:var(--green);padding:.65rem 0}
+@media(max-width:1023px){
+ .result-layout .summary-panel{grid-row:1}
+ .result-layout .download-bar{position:static;border:0;background:none}
+}

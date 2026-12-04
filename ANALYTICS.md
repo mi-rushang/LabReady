@@ -6,14 +6,14 @@ In PostHog, open **Product analytics → Trends**, select `labready_usage_total`
 
 The remaining sections describe the separate opt-in, per-visit events. A participating visitor also contributes to the automatic totals. Adding the two series would double-count that activity.
 
-The connected production deployment uses Labready's public PostHog project token and US Cloud. Visitors opt in through **Privacy and usage sharing**. To switch projects, override `POSTHOG_KEY` and `POSTHOG_HOST` in **Cloudflare → Labready → Settings → Build → Build variables and secrets**, then rebuild. An explicitly empty `POSTHOG_KEY` disables collection. Local and preview builds omit the production token by default.
+The connected production deployment uses Labready's public PostHog project token and US Cloud. Visitors opt in through **Help & FAQ > Privacy settings**. To switch projects, override `POSTHOG_KEY` and `POSTHOG_HOST` in **Cloudflare → Labready → Settings → Build → Build variables and secrets**, then rebuild. An explicitly empty `POSTHOG_KEY` disables collection. Local and preview builds omit the production token by default.
 
 ## Create the project
 
 1. Create a PostHog Cloud account, choose the US or EU region, and create a project for this app. Start with Product Analytics. Keep replay, surveys, automatic event collection and exception tracking off. Use a project accessible only to you or explicitly authorized collaborators.
 2. In **Settings → Project** copy the **project token** (public ingestion key beginning with `phc_`). Use `https://us.i.posthog.com` or `https://eu.i.posthog.com` to match your account. The frontend needs no personal API token, administrative credentials or Cloudflare access token.
 3. Put the public token in the production **build** variable `POSTHOG_KEY`, region in `POSTHOG_HOST`, `APP_ENV=production`, and the exact production HTTPS origin in `SITE_ORIGIN`. The local template is `.env.example`. Rebuild after changing values. An empty key or a mismatched origin disables analytics. Set usage/billing limits in your account before enabling traffic. [SDK configuration](https://posthog.com/docs/libraries/js/config) · [Pricing](https://posthog.com/pricing)
-4. For developer or demonstration sessions, open the production URL with `?internal=1` **before** using the app. This marks that origin in local storage until site data is cleared. Do not opt in from an unmarked developer browser. Test instrumentation with the isolated browser suite or a separate staging PostHog project. Real visitors opt in through **Privacy and usage sharing**.
+4. For developer or demonstration sessions, open the production URL with `?internal=1` **before** using the app. This marks that origin in local storage until site data is cleared. Do not opt in from an unmarked developer browser. Test instrumentation with the isolated browser suite or a separate staging PostHog project. Real visitors opt in through **Help & FAQ > Privacy settings**.
 5. In PostHog **Activity → Live events**, check the event sequence after your first authorized, consenting release test in a staging project. Check the event properties. The local test uses a fake token and never sends events to your account.
 
 ## Event contract
@@ -80,3 +80,5 @@ WHERE event = 'review_completed' AND timestamp >= now() - INTERVAL 30 DAY
 ```
 
 Use funnels as an estimate across ephemeral browser IDs. They cannot tie a particular click to a particular PDF, establish physical printing, or measure repeat people across visits. Publish results with the date range, opt-in basis and denominator. Manual corrections can reflect preference; evaluating detector precision and recall requires independently labelled ground-truth manuals. [PostHog funnels](https://posthog.com/docs/product-analytics/funnels)
+
+After a download request, visitors with anonymous totals enabled can send a helpful or unhelpful vote. In PostHog, sum `count` on `labready_usage_total`, grouped by `action`. The two actions are `print_copy_helpful` and `print_copy_unhelpful`. Each vote sends only its action name. Visitors can also open the GitHub feedback form.

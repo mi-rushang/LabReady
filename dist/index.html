@@ -21,7 +21,7 @@
 <a class="skip" href="#main">Skip to workspace</a>
 <header class="mast"><div class="mast-inner">
   <div class="brand"><img src="mark.svg" width="39" height="39" alt=""><span>Labready</span></div>
-  <button id="help" class="quiet"><span class="help-icon" aria-hidden="true">?</span> How it works</button>
+  <button id="help" class="quiet"><span class="help-icon" aria-hidden="true">?</span> Help &amp; FAQ</button>
 </div></header>
 <main id="main" tabindex="-1">
   <nav aria-label="Print preparation"><ol class="steps">
@@ -60,7 +60,7 @@
         </div>
         <p id="sparse" class="notice" hidden></p>
         <div class="browser-tools"><div id="filters" role="group" aria-label="Filter original pages">
-          <button data-filter="all" aria-pressed="true">All pages</button><button data-filter="selected" aria-pressed="false">Selected</button><button data-filter="blank" aria-pressed="false">Blanks</button>
+          <button data-filter="all" aria-pressed="true">All pages</button><button data-filter="selected" aria-pressed="false">Blank backs</button><button data-filter="blank" aria-pressed="false">Blanks</button>
         </div><form id="page-go"><label for="page-jump">Page</label> <input id="page-jump" type="number" min="1" required> <button class="quiet">Go</button><button type="button" id="pick-numbers" class="text-btn">Page ranges</button></form></div>
         <div id="gallery"></div><small id="render-progress"></small>
       </div>
@@ -80,7 +80,7 @@
     <div class="heading-row"><div><h1>Your manual is ready!</h1><p id="ready-file"></p><strong id="verified"></strong></div><button class="quiet change">Change PDF</button></div>
     <div class="workspace result-layout"><div class="work-main">
       <div class="metrics" id="print-summary"></div>
-      <div class="sheet-top"><h2>Sheet preview</h2><label>Show <select id="sheet-filter"><option value="all">All sheets</option><option value="selected">Selected pages</option></select></label></div>
+      <div class="sheet-top"><h2>Sheet preview</h2><label>Show <select id="sheet-filter"><option value="all">All sheets</option><option value="selected">Pages with blank backs</option></select></label></div>
       <div class="sheet-nav"><button class="quiet" id="prev-sheet">Previous</button><label>Sheet <input type="number" min="1" required step="1" id="sheet"> <span id="sheet-of"></span></label><button class="quiet" id="next-sheet">Next</button></div>
       <p id="sheet-range" class="metadata"></p>
       <div id="sides" class="sides"></div>
@@ -88,19 +88,27 @@
       <details><summary>Blank-page counts and totals</summary><div id="stats"></div></details>
       <details id="mapping-panel"><summary>Full original-to-output page list</summary><div id="mapping"></div></details>
     </div><aside class="summary-panel">
-      <h2>Print checks</h2><ul class="checks"><li>Selected pages start on a fresh sheet</li><li>Each has a blank back</li><li>Original content preserved in order</li></ul>
       <div class="download-bar"><a id="download" class="primary"><svg class="action-icon" aria-hidden="true"><use href="#i-download"/></svg>Download print-ready PDF</a></div>
+      <h2>Print checks</h2><ul class="checks"><li>Title pages start on a fresh sheet</li><li>Each has a blank back</li><li>Original content preserved in order</li></ul>
+      <section id="feedback" hidden aria-labelledby="feedback-title">
+        <h3 id="feedback-title">Was this print copy helpful?</h3>
+        <div id="vote-options" class="actions" hidden><button class="quiet" data-vote="helpful">Yes</button><button class="quiet" data-vote="unhelpful">No</button></div>
+        <p id="vote-state" role="status"></p>
+        <a href="https://github.com/mi-rushang/LabReady/issues/new" target="_blank" rel="noopener noreferrer">Leave feedback on GitHub</a>
+      </section>
       <button id="edit" class="text-btn">Edit page selection</button>
       <h3>At the printer</h3><p>Print double-sided, in PDF order. Turn off “skip blank pages”. For portrait manuals, flip on the long edge.</p>
     </aside></div>
   </section>
-  <details class="metrics-pref"><summary>Privacy and usage sharing</summary>
-    <p>Your PDF, filename and text stay on this device. Labready counts actions such as opening the app and generating a PDF. It combines counts before sending them to PostHog. You can turn counting off here.</p>
+  <footer class="support"><button class="text-btn" id="footer-help">Help &amp; FAQ</button></footer>
+</main>
+<dialog id="modal" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title"></h2><button id="close" class="quiet" autofocus>Close</button></div><div id="modal-body"></div>
+  <details class="metrics-pref" id="privacy-settings" hidden><summary>Privacy settings</summary>
+    <p>Your file stays on this device. Labready shares anonymous action totals with PostHog.</p>
     <label class="check"><input type="checkbox" id="usage-totals" aria-describedby="analytics-state" disabled>Include my actions in anonymous totals</label>
     <label class="check"><input type="checkbox" id="analytics-choice" aria-describedby="analytics-state" disabled>Also share per-visit statistics with PostHog</label>
-    <p>Per-visit statistics include page counts, processing time and device category. PostHog can see connection information such as your IP address when you enable this option.</p>
+    <p>Per-visit sharing includes page counts, processing time and device category. PostHog can also see your IP address.</p>
     <small id="analytics-state" role="status">Loading usage preferences…</small>
   </details>
-</main>
-<dialog id="modal" aria-labelledby="modal-title"><div class="modal-head"><h2 id="modal-title"></h2><button id="close" class="quiet" autofocus>Close</button></div><div id="modal-body"></div></dialog>
+</dialog>
 </body></html>

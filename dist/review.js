@@ -27,8 +27,11 @@ async function loadVisibleThumbnails() {
 const category = p => p.detection?.kind || (p.blank ? "Existing blank" : "Content page");
 function updateCard(card, page) {
   const checked = selected.has(page.number);
-  card.querySelector("input").checked = checked;
-  card.querySelector(".pick-state").textContent = checked ? "Selected" : "Select page";
+  const input = card.querySelector("input");
+  input.checked = checked;
+  const label = checked ? "Blank back added" : "Add blank back";
+  card.querySelector(".pick-state").textContent = label;
+  input.setAttribute("aria-label", label + ", original page " + page.number + ", " + category(page));
   const note = page.blank ? (checked || !$("optimize").checked ? "Preserved" : "Will be removed") :
     page.detection ? "Suggested" : checked ? "Manual pick" : "";
   card.querySelector("small").textContent = [category(page),note].filter(Boolean).join(" · ");
@@ -44,7 +47,7 @@ function drawGallery(focusPage) {
   box.replaceChildren();
   rangeStart = Math.min(rangeStart, Math.max(0, Math.floor((shown.length-1)/batchSize)*batchSize));
   if (!shown.length) {
-    box.append(make("p",activeFilter === "blank" ? "No confirmed blank pages in this manual." : "No pages selected. Open All pages to choose some.","empty"));
+    box.append(make("p",activeFilter === "blank" ? "No confirmed blank pages in this manual." : "No blank backs added. Open All pages to add one.","empty"));
     return;
   }
   const grid = make("div",undefined,"grid"); box.append(grid);
@@ -59,7 +62,6 @@ function drawGallery(focusPage) {
     thumb.append(image); preview.append(thumb,expand);
     const info = make("div",undefined,"card-text");
     const checkbox = make("input"); checkbox.type = "checkbox"; checkbox.id = "pick-"+number;
-    checkbox.setAttribute("aria-label","Original page " + number + ", " + category(page));
     checkbox.onchange = () => togglePage(number);
     const label = make("label",undefined,"check");
     label.append(checkbox,make("span",undefined,"pick-state"));
@@ -70,8 +72,14 @@ function drawGallery(focusPage) {
     const bar = make("div",undefined,"pager"), label = make("label","Pages shown "), select = make("select");
     for (let i=0;i<shown.length;i+=batchSize) select.add(new Option((i+1)+"–"+Math.min(i+batchSize,shown.length)+" of "+shown.length,i));
     select.value = rangeStart;
-    select.onchange = () => { rangeStart = Number(select.value); drawGallery(); gridFocus(); };
-    label.append(select); bar.append(label); box.append(bar);
+    function showBatch(start) { rangeStart = start; drawGallery(); gridFocus(); }
+    select.onchange = () => showBatch(Number(select.value));
+    const previous = make("button","Previous","quiet"), next = make("button","Next","quiet");
+    previous.disabled = rangeStart === 0;
+    next.disabled = rangeStart + batchSize >= shown.length;
+    previous.onclick = () => showBatch(rangeStart - batchSize);
+    next.onclick = () => showBatch(rangeStart + batchSize);
+    label.append(select); bar.append(previous,label,next); box.append(bar);
   }
   if (focusPage) $("original-"+focusPage)?.querySelector("input").focus();
 }
@@ -79,7 +87,7 @@ function gridFocus() { $("gallery").querySelector("button")?.focus(); }
 function refreshFilters() {
   const counts = [pages.length,selected.size,pages.filter(p=>p.blank).length];
   document.querySelectorAll("[data-filter]").forEach((button,i) => {
-    button.textContent = ["All pages","Selected","Blanks"][i]+" ("+counts[i]+")";
+    button.textContent = ["All pages","Blank backs","Blanks"][i]+" ("+counts[i]+")";
     button.setAttribute("aria-pressed", String(button.dataset.filter === activeFilter));
   });
 }
@@ -106,7 +114,7 @@ function updateCount() {
   invalidateOutput(); clearError(); refreshFilters();
   $("numbers").setCustomValidity(""); $("numbers").value = choices().selected.join(", ");
   $("undo").hidden = previousPicks === null;
-  $("selection-total").textContent = selected.size + (selected.size === 1 ? " page selected" : " pages selected");
+  $("selection-total").textContent = selected.size + (selected.size === 1 ? " title page (blank back)" : " title pages (blank backs)");
   $("prepare").disabled = true; clearTimeout(countTimer);
   countTimer = setTimeout(async () => {
     try {
@@ -127,13 +135,13 @@ function refreshSelection() {
   updateCount();
 }
 function togglePage(number) {
-  previousPicks = null;
+  previousPicks = new Set(selected);
   if (selected.has(number)) selected.delete(number); else selected.add(number);
   const hadFocus = document.activeElement?.closest("#gallery");
   refreshSelection();
+  status("Page " + number + (selected.has(number) ? " will have a blank back." : " no longer has a blank back.") + " Undo is available.");
   if (hadFocus && activeFilter === "selected") {
-    const next = $("gallery").querySelector("input") || document.querySelector('[data-filter="selected"]');
-    next.focus();
+    $("undo").focus();
   }
 }
 function replacePicks(next, message) {
@@ -179,8 +187,8 @@ function inspect(number, output = false) {
   zoom.onclick = () => { const large = viewport.classList.toggle("zoomed"); zoom.textContent = large ? "Zoom out" : "Zoom in"; };
   body.append(actions);
   if (!output) {
-    const pick = make("button",selected.has(number) ? "Deselect page" : "Select page","quiet");
-    pick.onclick = () => { togglePage(number); pick.textContent = selected.has(number) ? "Deselect page" : "Select page"; };
+    const pick = make("button",selected.has(number) ? "Remove blank back" : "Add blank back","quiet");
+    pick.onclick = () => { togglePage(number); pick.textContent = selected.has(number) ? "Remove blank back" : "Add blank back"; };
     actions.append(pick);
     const details = make("details"), text = make("pre");
     details.append(make("summary","Read extracted text"),text); body.append(details);
