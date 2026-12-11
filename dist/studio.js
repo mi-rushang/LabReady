@@ -59,10 +59,19 @@ function stopWorker() {
 }
 function call(action, args = {}, transfer = [], target = worker) {
   return new Promise((resolve, reject) => {
+    if (target.failure) { reject(target.failure); return; }
     const id = ++sequence;
     pending.set(id, {resolve, reject, target});
-    target.postMessage({id, action, args}, transfer);
+    try { target.postMessage({id, action, args}, transfer); }
+    catch (error) { pending.delete(id); reject(error); }
   });
+}
+function failWorker(target, error) {
+  target.failure = error;
+  target.terminate();
+  for (const [id, request] of pending) if (request.target === target) {
+    pending.delete(id); request.reject(error);
+  }
 }
 function report(error) {
   if (error.name === "AbortError") return;
@@ -94,29 +103,37 @@ function busy(value) {
   for (const id of ["start","review","result"]) $(id).inert = value;
 }
 async function openFile(file) {
+  if (processing) return;
   if (pages.length && !confirm("Replace " + filename + " and its current page selections?")) {
     busy(false); status(""); $("file").value = ""; return;
   }
   clearError(); busy(true);
-  status("Reading " + file.name + " and finding title pages…");
+  status("Starting PDF tools on this device. The first visit downloads the engine and may take a moment.");
   let candidate;
   let detectionStart;
+  let startupTimer;
+  const cancel = $("cancel-open");
   try {
     candidate = new Worker("pdf-worker.js");
     candidate.onmessage = ({data}) => {
-      if (data.phase && pending.has(data.id)) { detectionStart=performance.now(); status(data.phase+" · "+file.name); return; }
       const request = pending.get(data.id);
-      if (!request) return;
+      if (!request || request.target !== candidate) return;
+      if (data.phase) {
+        if (data.engineReady || data.detecting) clearTimeout(startupTimer);
+        if (data.detecting) detectionStart=performance.now();
+        status(data.phase); return;
+      }
       pending.delete(data.id);
       if (data.error) request.reject(new Error(data.error)); else request.resolve(data.value);
     };
-    candidate.onerror = () => {
-      for (const [id,request] of pending) if (request.target === candidate) {
-        pending.delete(id); request.reject(new Error("The PDF tools stopped. Close other tabs and try opening the file again."));
-      }
-    };
-    const data = await file.arrayBuffer();
-    const analyzed = await call("open", {data}, [data], candidate);
+    candidate.onmessageerror = candidate.onerror = () => failWorker(candidate,
+      new Error("The PDF tools stopped. Close other tabs and choose the PDF again."));
+    cancel.hidden = false;
+    cancel.onclick = () => failWorker(candidate,new DOMException("Opening cancelled", "AbortError"));
+    // A stalled engine download may never emit a browser error. Only time out startup.
+    startupTimer = setTimeout(() => failWorker(candidate,
+      new Error("The PDF tools took too long to start. Check your connection, then choose the PDF again.")), 5 * 60 * 1000);
+    const analyzed = await call("open", {file}, [], candidate);
     stopWorker();
     worker = candidate;
     pages = analyzed;
@@ -144,12 +161,18 @@ async function openFile(file) {
     showStep(1); drawGallery(); updateCount();
   } catch (error) {
     if (candidate !== worker) candidate?.terminate();
+    if (error.name === "AbortError") return;
     window.printMetrics?.track("pdf_load_failed",{sanitized_error_code:/unlocked|empty/i.test(error.message)?"locked_or_empty":"unreadable"});
     console.warn(error);
     const known = /unlocked|file is empty|valid PDF|PDF tools/.test(error.message);
     report(new Error(known ? error.message : "Could not read this PDF. Try an unlocked copy or free up memory and try again."));
   }
-  finally { busy(false); status(""); $("file").value = ""; }
+  finally {
+    clearTimeout(startupTimer);
+    cancel.hidden = true; cancel.onclick = null;
+    busy(false); status(""); $("file").value = "";
+    if (currentStep === 0) $("choose").focus();
+  }
 }
 $("choose").onclick = () => $("file").click();
 $("file").onchange = () => { if ($("file").files.length) openFile($("file").files[0]); };
