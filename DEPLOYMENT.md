@@ -5,7 +5,7 @@
 | Question | Evidence and result |
 | --- | --- |
 | Frontend | The markup and deferred browser scripts in `dist/index.html` implement Upload, Review and Download. The app uses browser history state on one URL. No SPA rewrite or frontend framework is required. |
-| PDF transport | `openFile` in `dist/studio.js` reads a File into an ArrayBuffer and transfers it to a dedicated Web Worker using postMessage. The filename is used on the page and to name the local download. |
+| PDF transport | `openFile` sends the browser File to a dedicated Web Worker with postMessage. The worker reads it locally after the PDF engine is ready. Cancel stops the pending worker and preserves a previously opened document. |
 | Engine | `startPython` in `dist/pdf-worker.js` fetches same-origin runtime files, the PyMuPDF wheel and the Python organizer. `Workspace.prepare` in `dist/bridge.py` constructs the plan and calls the validated exporter. PNG previews and print-ready PDF bytes return via worker messages. `dist/sheets.js` creates a browser Blob URL. |
 | External traffic | Before this change the published frontend had no analytics integration. Fonts, artwork, worker, Python and PDF engine are included. Help contains outbound license links that visitors can choose to follow. The optional new SDK loads from this site's assets after opt-in and sends selected events to the configured US or EU PostHog endpoint. The site host still receives normal asset requests. |
 | Backend and build | The PDF app runs on static hosting. Automatic action totals use a Worker, D1 counters and a scheduled PostHog batch. Run `npm ci` then `npx wrangler deploy` to build the static assets and deploy the Worker. Only allowlisted assets in `public/` are served. |

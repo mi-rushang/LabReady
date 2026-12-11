@@ -17,6 +17,7 @@ const page=await context.newPage(), events=[],unexpected=[], requests=[];
 page.on("pageerror",error=>console.error(error.message));
 if(process.env.QA_DEBUG)page.on("console",message=>console.log(message.text()));
 let blocked=false, blockModule=false, blockSdk=false;
+let workerFixture;
 const totals=[];
 const sentinel="SENSITIVE-manual-771", title="PRIVATE-STUDENT-992";
 function fixture(extraPages=0){
@@ -64,6 +65,8 @@ await context.route("**/*",async route=>{
     return route.fulfill({status:200,headers:cors,contentType:"application/json",body:"{}"});
   }
   if(url.origin!==origin || req.method()!=="GET"){unexpected.push(url.href);return route.abort()}
+  if (url.pathname==="/pdf-worker.js" && workerFixture)
+    return route.fulfill({contentType:"application/javascript",body:workerFixture});
   if(blockModule && url.pathname==="/analytics.js")return route.abort();
   if(blockSdk && url.pathname==="/vendor/posthog.js")return route.abort();
   const name=url.pathname.slice(1)||"index.html";
@@ -189,5 +192,42 @@ try{
   assert.ok(await next.isDisabled());
   await prev.click();
   assert.ok(await page.locator("#original-13").isVisible());
-  console.log("PASS: real SDK wire payloads, ten events, opt-in/out, duplicate prevention, cached preview, validation failure, blocked SDK/ingest, local PDF upload/export/download, 390px layout.");
+  await click("prepare"); await page.locator("#result").waitFor();
+  const previousDownload=await page.locator("#download").getAttribute("href");
+  await page.locator("#result .change").click();
+  page.on("dialog",dialog=>dialog.accept());
+  const replacement={name:"replacement.pdf",mimeType:"application/pdf",buffer:fixture()};
+  // A worker can fail before the window has finished reading a slow file.
+  await page.evaluate(()=>{
+    const original=File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer=async function(){
+      await new Promise(resolve=>setTimeout(resolve,300));
+      return original.call(this);
+    };
+  });
+  workerFixture='throw new Error("Simulated startup failure")';
+  await page.locator("#file").setInputFiles(replacement);
+  await page.getByRole("alert").filter({hasText:"PDF tools"}).waitFor({timeout:5000});
+  workerFixture="self.onmessage=()=>{}";
+  await page.clock.install();
+  await page.locator("#file").setInputFiles(replacement);
+  await page.locator("#cancel-open").waitFor();
+  await page.clock.fastForward("05:01");
+  await page.getByRole("alert").filter({hasText:"too long to start"}).waitFor();
+  assert.ok(await page.locator("#choose").isEnabled());
+  workerFixture='self.onmessage=({data})=>self.postMessage({id:data.id,phase:"Reading your PDF on this device…",engineReady:true})';
+  await page.locator("#file").setInputFiles(replacement);
+  await page.locator("#status").filter({hasText:"Reading your PDF"}).waitFor();
+  await page.clock.fastForward("05:01");
+  await click("cancel-open");
+  assert.equal(await page.locator("#error").isVisible(),false);
+  await click("resume");
+  assert.equal(await page.locator("#document-label").textContent(),"batches.pdf · 26 original pages");
+  assert.equal(await page.locator("#download").getAttribute("href"),previousDownload);
+  workerFixture=undefined;
+  await page.locator("#review .change").click();
+  await page.locator("#file").setInputFiles(replacement);
+  await page.locator("#review").waitFor();
+  assert.equal(await page.locator("#document-label").textContent(),"replacement.pdf · 2 original pages");
+  console.log("PASS: privacy, analytics, local PDF upload/export/download, mobile layout, startup error, stalled startup, cancellation, document retention and retry.");
 }finally{await browser.close()}
